@@ -1,6 +1,25 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // --- ADDED 2026-12-13 (sprint BM part 2): block and report ---
+    // blocks/{blockerUid}_{blockedUid}: written by the blocker. These helpers let the other rules ask
+    // "has <blocker> blocked <other>?" without anybody having to be able to READ the block document.
+    function blockDocId(blocker, other) {
+      return blocker + '_' + other;
+    }
+    function hasBlocked(blocker, other) {
+      return exists(/databases/$(database)/documents/blocks/$(blockDocId(blocker, other)));
+    }
+    // true when either of the two people has blocked the other
+    function eitherBlocked(a, b) {
+      return hasBlocked(a, b) || hasBlocked(b, a);
+    }
+    // the friendship pair id is the two uids sorted and joined with "_"
+    function otherOfPair(pairId, me) {
+      return pairId.split('_')[0] == me ? pairId.split('_')[1] : pairId.split('_')[0];
+    }
+
     match /users/{userId}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
@@ -25,7 +44,9 @@ service cloud.firestore {
         request.auth.uid == uid ||
         (
           exists(/databases/$(database)/documents/friendships/$(request.auth.uid < uid ? request.auth.uid + '_' + uid : uid + '_' + request.auth.uid)) &&
-          get(/databases/$(database)/documents/friendships/$(request.auth.uid < uid ? request.auth.uid + '_' + uid : uid + '_' + request.auth.uid)).data.status == 'accepted'
+          get(/databases/$(database)/documents/friendships/$(request.auth.uid < uid ? request.auth.uid + '_' + uid : uid + '_' + request.auth.uid)).data.status == 'accepted' &&
+          // ADDED 2026-12-13: a person you blocked cannot read your progress even if the friendship delete failed
+          !eitherBlocked(request.auth.uid, uid)
         )
       );
       allow write: if request.auth != null && request.auth.uid == uid;
@@ -45,7 +66,9 @@ service cloud.firestore {
         // CHANGED 2026-10-05: the doc id must be the two sorted uids, so nobody can
         // pre-create (squat) the pair doc of two other users.
         && request.resource.data.uid1 < request.resource.data.uid2
-        && pairId == request.resource.data.uid1 + '_' + request.resource.data.uid2;
+        && pairId == request.resource.data.uid1 + '_' + request.resource.data.uid2
+        // ADDED 2026-12-13: no request to or from someone who is blocked (either way round)
+        && !eitherBlocked(request.resource.data.uid1, request.resource.data.uid2);
       allow update: if request.auth != null
         && (request.auth.uid == resource.data.uid1 || request.auth.uid == resource.data.uid2)
         && request.auth.uid != resource.data.requestedBy
@@ -160,7 +183,9 @@ service cloud.firestore {
         (resource == null || request.auth.uid == resource.data.fromUid || request.auth.uid == resource.data.toUid);
       allow create: if request.auth != null
         && request.resource.data.fromUid == request.auth.uid
-        && kudosId == request.auth.uid + '_' + request.resource.data.toUid + '_' + request.resource.data.date;
+        && kudosId == request.auth.uid + '_' + request.resource.data.toUid + '_' + request.resource.data.date
+        // ADDED 2026-12-13: no kudos to someone who blocked you, or whom you blocked
+        && !eitherBlocked(request.auth.uid, request.resource.data.toUid);
       allow update, delete: if false;
     }
 
@@ -178,10 +203,47 @@ service cloud.firestore {
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0
         && request.resource.data.text.size() <= 4000
-        && get(/databases/$(database)/documents/friendships/$(pairId)).data.status == 'accepted';
+        && get(/databases/$(database)/documents/friendships/$(pairId)).data.status == 'accepted'
+        // ADDED 2026-12-13: no messages once either person has blocked the other
+        && !eitherBlocked(request.auth.uid, otherOfPair(pairId, request.auth.uid));
       allow update: if false;
       // ADDED 2026-10-06: a sender may delete their own messages (account deletion cleanup).
       allow delete: if request.auth != null && resource.data.senderUid == request.auth.uid;
+    }
+
+    // --- ADDED 2026-12-13 (sprint BM part 2): block and report ---
+
+    // One document per block, id = blockerUid_blockedUid. Only the blocker can create, list or delete it,
+    // so the blocked person never learns about it (the other rules above just check that it exists).
+    match /blocks/{blockId} {
+      allow read: if request.auth != null && resource.data.blockerUid == request.auth.uid;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['blockerUid', 'blockedUid', 'blockedName', 'createdAt'])
+        && request.resource.data.blockerUid == request.auth.uid
+        && request.resource.data.blockedUid is string
+        && request.resource.data.blockedUid != request.auth.uid
+        && blockId == request.auth.uid + '_' + request.resource.data.blockedUid
+        && request.resource.data.blockedName is string
+        && request.resource.data.blockedName.size() <= 60;
+      allow update: if false;
+      allow delete: if request.auth != null && resource.data.blockerUid == request.auth.uid;
+    }
+
+    // Reports are create-only for the app: one per reporter/reported pair (id = reporterUid_reportedUid, a second
+    // write would be an update and is refused). Nobody can read them in the app; the project owner reads them
+    // in the Firebase console (Firestore > reports).
+    match /reports/{reportId} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['reporterUid', 'reportedUid', 'reason', 'note', 'source', 'createdAt'])
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.reportedUid is string
+        && request.resource.data.reportedUid != request.auth.uid
+        && reportId == request.auth.uid + '_' + request.resource.data.reportedUid
+        && request.resource.data.reason in ['harassment', 'spam', 'inappropriate', 'impersonation', 'other']
+        && request.resource.data.source in ['friend', 'message', 'request', 'leaderboard']
+        && request.resource.data.note is string
+        && request.resource.data.note.size() <= 500;
+      allow read, update, delete: if false;
     }
   }
 }

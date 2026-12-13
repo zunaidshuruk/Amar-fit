@@ -70,6 +70,7 @@ Accounts appear on the public leaderboard unless the person switches that off in
 - Your name, streak, points, and badges (shown to all other KardIQ users on the public leaderboard unless you turn off "Show me on the leaderboard" in Settings; friends and people who enter your friend code can still see your name)
 - Daily step/water/sleep/calorie progress (visible only to accepted friends; you can stop sharing it with "Share my daily progress with friends" in Settings, which also deletes the copy friends could see)
 - Messages you send to friends within the app
+- People you block, and reports you send about other users (who you reported, the reason you chose, any note you type and the screen you reported from)
 - Challenge participation and results
 
 ### 1.5 Technical Information
@@ -130,7 +131,7 @@ Each of these providers has its own privacy practices governing how they handle 
 
 - **Access & correction:** You can view and edit most of your logged data directly within the app.
 - **Deleting items:** You can delete individual items in the app and clear your AI Assistant history. They are removed from your account and from your other phones (see section 3).
-- **Deleting your account:** Deleting your account from Settings removes your profile, health metrics, food logs, diet charts, saved workouts and programs, saved chats, AI Assistant conversations, workout history, medical records, cycle tracker logs, friend code, public profile, friend connections and progress, activity posts and the messages you sent to friends, and then deletes your sign-in account. Some records shared with other people can remain: challenge and kudos records (they contain only user IDs, dates and step counts) and messages in conversations whose friendship had already been removed before you deleted your account. A backup you saved to your own Google Drive is not touched; you can delete it from your Drive. Locally cached data is also cleared on logout.
+- **Deleting your account:** Deleting your account from Settings removes your profile, health metrics, food logs, diet charts, saved workouts and programs, saved chats, AI Assistant conversations, workout history, medical records, cycle tracker logs, friend code, public profile, friend connections and progress, activity posts and the messages you sent to friends, and then deletes your sign-in account. Some records shared with other people can remain: challenge and kudos records (they contain only user IDs, dates and step counts), messages in conversations whose friendship had already been removed before you deleted your account, and reports you sent about other users (kept so the team can act on them; they contain user IDs, your reason and any note you typed). A backup you saved to your own Google Drive is not touched; you can delete it from your Drive. Locally cached data is also cleared on logout.
 - **Health Connect permissions:** You can revoke KardIQ's access to specific health data types at any time via your device's Health Connect settings, without affecting other app functionality.
 - **Social visibility:** Friend-visible data (streak, points, badges, daily progress) is only shared with users you've mutually accepted as friends, and, for your name, streak, points and badges only, shown to all KardIQ users on the public leaderboard unless you turn that off in Settings. You can stop sharing daily progress with friends in Settings, and you can remove a friend at any time, which ends their access to your shared data.
 - **Notifications:** In Settings > Notifications you can switch every reminder, goal alert and friend notification on or off, choose their times and set quiet hours. You can also disable notifications at any time in your device settings.
@@ -204,6 +205,7 @@ You agree not to:
 - Friend requests require mutual acceptance before any data is shared.
 - Adding a friend or starting a challenge means certain data (daily progress, and your name, streak, points and badges) becomes visible to that friend. Your name, streak, points and badges are also visible to other users generally on the public leaderboard unless you turn that off in Settings; you can also stop sharing daily progress with friends there.
 - You can remove a friend or decline a request at any time to stop sharing this data with them going forward.
+- You can block a person from the friends list, a message thread, a friend request or the leaderboard. A blocked person cannot send you friend requests, messages or kudos or see your daily progress, and is not told that you blocked them. You can unblock them in the Requests tab. You can also report a person; reports are read by the KardIQ team to protect other users.
 - Challenges award in-app points and badges only; they carry no real-world monetary value.
 
 ## 6. AI Features

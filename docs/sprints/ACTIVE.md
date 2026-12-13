@@ -30,7 +30,7 @@ Current as of `main` after Sprints 23 and 24 (2026-10-15). Statuses marked *code
 **Next candidates (not started)**
 - [ ] **Notification timing:** the push-notification job is scheduled every 5 minutes but GitHub actually ran it only every 2 to 10 hours (median about 4.5 hours) over the last six days, so message, challenge and friend-request pushes can arrive hours late. Fix: a small free external timer that triggers the job every few minutes (needs a GitHub token with permission to run workflows, which Zunaid would create).
 - [x] **Release 3.5 and 3.5.1** are out (the leaderboard wording, themes, bottom padding and the editor fix). Security phase 1 (backup off and the other fixes) is merged on `main` and deliberately NOT released yet (Zunaid, 2026-10-18: not going to the Play Store now).
-- [ ] Optional social hardening (Part Q review): a leaderboard switch, block and report, a switch to stop sharing daily progress with friends, unit tests for the social logic.
+- [x] Social hardening: leaderboard switch and progress-sharing switch are in `main` (BM part 1). **Block and report (BM part 2) is built on `claude/block-report` (2026-12-13)**: Zunaid must publish `firestore.rules` in the console and run the two-phone test in [block-and-report.md](../block-and-report.md) before it is released.
 - [ ] Ideas: the bottom bar that pages scroll behind (NV-1 overlay variant); the release and push-notification workflows still use the old action versions (moved only in the compile check; the notifications run from a schedule, so change them carefully).
 
 ## debug.keystore

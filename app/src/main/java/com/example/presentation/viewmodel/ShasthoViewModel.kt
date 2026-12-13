@@ -3619,6 +3619,64 @@ class ShasthoViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    // --- Block and report (sprint BM part 2) ---
+    private val _blockedUsers = MutableStateFlow<List<FirebaseManager.BlockedUser>>(emptyList())
+    val blockedUsers: StateFlow<List<FirebaseManager.BlockedUser>> = _blockedUsers.asStateFlow()
+
+    fun refreshBlockedUsers() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _blockedUsers.value = FirebaseManager.getBlockedUsers()
+        }
+    }
+
+    /** Blocks a person, removes any friendship with them and hides them from the lists. [onDone] runs on the main thread, only when the block was saved. */
+    fun blockUser(uid: String, name: String, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = kotlinx.coroutines.withContext(Dispatchers.IO) { FirebaseManager.blockUser(uid, name) }
+            val shown = com.example.data.social.BlockReport.cleanName(name)
+            _friendActionMessage.value = if (ok) "$shown is blocked." else "Couldn't block $shown. Try again."
+            if (ok) {
+                val blocked = kotlinx.coroutines.withContext(Dispatchers.IO) { FirebaseManager.getBlockedUsers() }
+                _blockedUsers.value = blocked
+                val hidden = blocked.map { it.uid }.toSet()
+                _leaderboard.value = com.example.data.social.BlockReport.hideBlocked(_leaderboard.value, hidden) { it.uid }
+                _friendsList.value = com.example.data.social.BlockReport.hideBlocked(_friendsList.value, hidden) { it.uid }
+                _challenges.value = com.example.data.social.BlockReport.hideBlocked(_challenges.value, hidden) { it.otherUid }
+                _incomingFriendRequests.value = com.example.data.social.BlockReport.hideBlocked(_incomingFriendRequests.value, hidden) { it.otherUid }
+                _outgoingFriendRequests.value = com.example.data.social.BlockReport.hideBlocked(_outgoingFriendRequests.value, hidden) { it.otherUid }
+                clearSelectedFriendStats()
+                onDone()
+            }
+        }
+    }
+
+    fun unblockUser(uid: String, name: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = FirebaseManager.unblockUser(uid)
+            _friendActionMessage.value = if (ok) "${com.example.data.social.BlockReport.cleanName(name)} is unblocked. You are not friends any more; send a new request if you want to reconnect." else "Couldn't unblock. Try again."
+            _blockedUsers.value = FirebaseManager.getBlockedUsers()
+        }
+    }
+
+    fun reportUser(
+        uid: String,
+        name: String,
+        reason: com.example.data.social.BlockReport.Reason,
+        note: String,
+        source: com.example.data.social.BlockReport.Source,
+        alsoBlock: Boolean,
+        onDone: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val result = kotlinx.coroutines.withContext(Dispatchers.IO) { FirebaseManager.reportUser(uid, reason, note, source) }
+            _friendActionMessage.value = com.example.data.social.BlockReport.message(result)
+            // [onDone] belongs to the block: reporting alone keeps you on the screen you were on
+            if (alsoBlock && result != com.example.data.social.BlockReport.ReportResult.FAILED) {
+                blockUser(uid, name, onDone)
+            }
+        }
+    }
+
     private val _leaderboard = MutableStateFlow<List<FirebaseManager.LeaderboardEntry>>(emptyList())
     val leaderboard: StateFlow<List<FirebaseManager.LeaderboardEntry>> = _leaderboard.asStateFlow()
 
@@ -3630,7 +3688,12 @@ class ShasthoViewModel(application: Application) : AndroidViewModel(application)
 
     fun fetchLeaderboard() {
         viewModelScope.launch(Dispatchers.IO) {
-            _leaderboard.value = FirebaseManager.getLeaderboard()
+            val blocked = FirebaseManager.getBlockedUsers()
+            _blockedUsers.value = blocked
+            // people you blocked never show up in your leaderboard
+            _leaderboard.value = com.example.data.social.BlockReport.hideBlocked(
+                FirebaseManager.getLeaderboard(), blocked.map { it.uid }.toSet()
+            ) { it.uid }
         }
     }
 
@@ -3706,7 +3769,8 @@ class ShasthoViewModel(application: Application) : AndroidViewModel(application)
                     repository.awardChallengeBonus(150, "Challenge Champion")
                 }
             }
-            _challenges.value = FirebaseManager.getMyChallenges()
+            val blockedUids = FirebaseManager.getBlockedUsers().map { it.uid }.toSet()
+            _challenges.value = com.example.data.social.BlockReport.hideBlocked(FirebaseManager.getMyChallenges(), blockedUids) { it.otherUid }
         }
     }
 

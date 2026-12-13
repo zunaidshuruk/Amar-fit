@@ -74,8 +74,13 @@ fun FriendsScreen(
     val activityFeed by viewModel.activityFeed.collectAsState()
     val kudosSentTo by viewModel.kudosSentTo.collectAsState()
     var friendPendingRemoval by remember { mutableStateOf<FirebaseManager.FriendInfo?>(null) }
+    var safetyTarget by remember { mutableStateOf<SafetyTarget?>(null) }
+    val blockedUsers by viewModel.blockedUsers.collectAsState()
 
-    LaunchedEffect(Unit) { viewModel.refreshFriendRequests() }
+    LaunchedEffect(Unit) {
+        viewModel.refreshFriendRequests()
+        viewModel.refreshBlockedUsers()
+    }
     LaunchedEffect(selectedTab) {
         if (selectedTab == 3) viewModel.fetchFriendsList()
         if (selectedTab == 4) viewModel.fetchChallenges()
@@ -203,6 +208,10 @@ fun FriendsScreen(
                                         IconButton(onClick = { viewModel.declineOrCancelFriendRequest(req.pairId) }) {
                                             Icon(Icons.Default.Close, contentDescription = "Decline", tint = MaterialTheme.colorScheme.error)
                                         }
+                                        SafetyMenuButton(
+                                            onReport = { safetyTarget = SafetyTarget(req.otherUid, req.otherName, com.example.data.social.BlockReport.Source.REQUEST, true) },
+                                            onBlock = { safetyTarget = SafetyTarget(req.otherUid, req.otherName, com.example.data.social.BlockReport.Source.REQUEST, false) }
+                                        )
                                     }
                                 }
                             }
@@ -235,6 +244,7 @@ fun FriendsScreen(
                                 )
                             }
                         }
+                        blockedPeopleItems(blockedUsers) { person -> viewModel.unblockUser(person.uid, person.name) }
                         item { Spacer(modifier = Modifier.height(88.dp)) }
                     }
                 }
@@ -332,6 +342,18 @@ fun FriendsScreen(
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text("Message ${friend.name}")
                                         }
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(
+                                                onClick = { safetyTarget = SafetyTarget(friend.uid, friend.name, com.example.data.social.BlockReport.Source.FRIEND, true) },
+                                                modifier = Modifier.weight(1f)
+                                            ) { Text("Report") }
+                                            OutlinedButton(
+                                                onClick = { safetyTarget = SafetyTarget(friend.uid, friend.name, com.example.data.social.BlockReport.Source.FRIEND, false) },
+                                                modifier = Modifier.weight(1f),
+                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                                            ) { Text("Block") }
+                                        }
                                     }
                                 }
                             }
@@ -427,6 +449,13 @@ fun FriendsScreen(
             onClose = { showQrScanner = false }
         )
     }
+
+    SafetyDialogs(
+        viewModel = viewModel,
+        target = safetyTarget,
+        onClear = { safetyTarget = null },
+        onFinished = { selectedFriendUid = null }
+    )
 
     friendPendingRemoval?.let { friend ->
         AlertDialog(

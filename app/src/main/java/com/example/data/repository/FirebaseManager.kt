@@ -71,6 +71,12 @@ object FirebaseManager {
                     }
                 }
 
+                // the private reminders of whom this account reported (the reports themselves are kept, see the privacy policy)
+                val reportedSnap = db.collection("users").document(uid).collection("reported").get().await()
+                for (doc in reportedSnap.documents) {
+                    doc.reference.delete().await()
+                }
+
                 val activitySnap = db.collection("users").document(uid).collection("activity_events").get().await()
                 for (doc in activitySnap.documents) {
                     doc.reference.delete().await()
@@ -157,6 +163,16 @@ object FirebaseManager {
         try {
             db.collection("friend_stats").document(uid).delete().await()
             db.collection("public_profiles").document(uid).delete().await()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+
+        // d2) The people this account blocked (blocks written BY this account; reports are kept for safety review, see the privacy policy).
+        try {
+            val blocksSnap = db.collection("blocks").whereEqualTo("blockerUid", uid).get().await()
+            for (doc in blocksSnap.documents) {
+                doc.reference.delete().await()
+            }
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -388,6 +404,7 @@ object FirebaseManager {
         val db = FirebaseFirestore.getInstance()
         val pairId = pairIdFor(user.uid, targetUid)
         return try {
+            if (getBlockedUsers().any { it.uid == targetUid }) return "You blocked this person. Unblock them first to add them."
             val existing = db.collection("friendships").document(pairId).get().await()
             if (existing.exists()) {
                 val status = existing.getString("status")
@@ -402,6 +419,10 @@ object FirebaseManager {
             )
             db.collection("friendships").document(pairId).set(data).await()
             "Friend request sent."
+        } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
+            // A refused request says nothing about why: the other person may have blocked you.
+            if (e.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED) "Couldn't send the request."
+            else "Couldn't send request: ${e.message}"
         } catch (e: Exception) {
             "Couldn't send request: ${e.message}"
         }
@@ -594,6 +615,101 @@ object FirebaseManager {
             true
         } catch (e: Exception) {
             false
+        }
+    }
+
+    // --- Block and report (sprint BM part 2). Rules: firestore.rules > blocks, reports. See docs/block-and-report.md ---
+
+    data class BlockedUser(val uid: String = "", val name: String = "")
+
+    /**
+     * Blocks [targetUid]. The block document is what the Firestore rules look at: afterwards that person cannot send you friend requests,
+     * messages or kudos or read your daily progress. Any friendship or pending request between the two is removed.
+     * Returns false only when the block itself could not be saved.
+     */
+    suspend fun blockUser(targetUid: String, targetName: String): Boolean {
+        val user = FirebaseAuth.getInstance().currentUser ?: return false
+        if (!com.example.data.social.BlockReport.isValidTarget(user.uid, targetUid)) return false
+        val db = FirebaseFirestore.getInstance()
+        return try {
+            db.collection("blocks").document(com.example.data.social.BlockReport.blockId(user.uid, targetUid)).set(
+                mapOf(
+                    "blockerUid" to user.uid,
+                    "blockedUid" to targetUid,
+                    "blockedName" to com.example.data.social.BlockReport.cleanName(targetName),
+                    "createdAt" to com.google.firebase.Timestamp.now()
+                )
+            ).await()
+            try {
+                val pair = db.collection("friendships").document(pairIdFor(user.uid, targetUid)).get().await()
+                if (pair.exists()) pair.reference.delete().await()
+            } catch (e: Exception) {
+                // The block already protects you (messages, kudos and progress are refused); the friendship can be removed from the Friends tab.
+            }
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    suspend fun unblockUser(targetUid: String): Boolean {
+        val user = FirebaseAuth.getInstance().currentUser ?: return false
+        return try {
+            FirebaseFirestore.getInstance().collection("blocks")
+                .document(com.example.data.social.BlockReport.blockId(user.uid, targetUid)).delete().await()
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    suspend fun getBlockedUsers(): List<BlockedUser> {
+        val user = FirebaseAuth.getInstance().currentUser ?: return emptyList()
+        return try {
+            FirebaseFirestore.getInstance().collection("blocks")
+                .whereEqualTo("blockerUid", user.uid).get().await().documents.mapNotNull { doc ->
+                    val uid = doc.getString("blockedUid") ?: return@mapNotNull null
+                    BlockedUser(uid = uid, name = doc.getString("blockedName") ?: "Unknown")
+                }.sortedBy { it.name.lowercase() }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * Sends a report to the project owner (documents in `reports`, read only in the Firebase console).
+     * One report per person you report; a private record under your own user document remembers it so a second tap says so.
+     */
+    suspend fun reportUser(
+        targetUid: String,
+        reason: com.example.data.social.BlockReport.Reason,
+        note: String,
+        source: com.example.data.social.BlockReport.Source
+    ): com.example.data.social.BlockReport.ReportResult {
+        val user = FirebaseAuth.getInstance().currentUser ?: return com.example.data.social.BlockReport.ReportResult.FAILED
+        if (!com.example.data.social.BlockReport.isValidTarget(user.uid, targetUid)) return com.example.data.social.BlockReport.ReportResult.FAILED
+        val db = FirebaseFirestore.getInstance()
+        return try {
+            val mine = db.collection("users").document(user.uid).collection("reported").document(targetUid)
+            if (mine.get().await().exists()) return com.example.data.social.BlockReport.ReportResult.ALREADY_REPORTED
+            db.collection("reports").document(com.example.data.social.BlockReport.reportId(user.uid, targetUid)).set(
+                mapOf(
+                    "reporterUid" to user.uid,
+                    "reportedUid" to targetUid,
+                    "reason" to reason.id,
+                    "note" to com.example.data.social.BlockReport.cleanNote(note),
+                    "source" to source.id,
+                    "createdAt" to com.google.firebase.Timestamp.now()
+                )
+            ).await()
+            try {
+                mine.set(mapOf("reportedAt" to com.google.firebase.Timestamp.now())).await()
+            } catch (e: Exception) {
+                // The report is sent; the private reminder is optional.
+            }
+            com.example.data.social.BlockReport.ReportResult.SENT
+        } catch (e: Exception) {
+            com.example.data.social.BlockReport.ReportResult.FAILED
         }
     }
 
