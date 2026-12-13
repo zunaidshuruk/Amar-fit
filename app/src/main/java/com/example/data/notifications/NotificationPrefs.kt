@@ -202,7 +202,7 @@ fun formatMinuteOfDay(minuteOfDay: Int): String {
         hour24 > 12 -> hour24 - 12
         else -> hour24
     }
-    return "%d:%02d %s".format(hour12, minute, suffix)
+    return "%d:%02d %s".format(java.util.Locale.US, hour12, minute, suffix)
 }
 
 object QuietHours {

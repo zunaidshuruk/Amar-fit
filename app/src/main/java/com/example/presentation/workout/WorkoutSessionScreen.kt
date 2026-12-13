@@ -451,7 +451,7 @@ fun WorkoutSessionScreen(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "%02d:%02d".format(mins, secs),
+                                text = "%02d:%02d".format(java.util.Locale.US, mins, secs),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -706,7 +706,7 @@ fun WorkoutSessionScreen(
                                     val m = remainingSeconds / 60
                                     val s = remainingSeconds % 60
                                     Text(
-                                        text = "%02d:%02d".format(m, s),
+                                        text = "%02d:%02d".format(java.util.Locale.US, m, s),
                                         fontSize = 32.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface
@@ -839,7 +839,7 @@ fun WorkoutSessionScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Est. Burn: ${"%.1f".format(liveCals)} kcal",
+                                text = "Est. Burn: ${"%.1f".format(java.util.Locale.US, liveCals)} kcal",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = AccentTokens.caloriesAccent(isDark).onBg
@@ -975,7 +975,7 @@ fun WorkoutCompletionSummary(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "%02d:%02d".format(minutes, seconds),
+                        text = "%02d:%02d".format(java.util.Locale.US, minutes, seconds),
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface

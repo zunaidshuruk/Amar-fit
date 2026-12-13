@@ -30,9 +30,9 @@ fun formatHeight(cm: Float, useImperial: Boolean): String {
 
 fun formatWeight(kg: Float, useImperial: Boolean): String {
     return if (useImperial) {
-        "${"%.1f".format(kgToLbs(kg))} lbs"
+        "${"%.1f".format(java.util.Locale.US, kgToLbs(kg))} lbs"
     } else {
-        "${"%.1f".format(kg)} kg"
+        "${"%.1f".format(java.util.Locale.US, kg)} kg"
     }
 }
 

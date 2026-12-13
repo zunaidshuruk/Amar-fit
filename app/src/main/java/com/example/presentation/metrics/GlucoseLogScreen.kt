@@ -334,7 +334,7 @@ fun GlucoseLogScreen(viewModel: ShasthoViewModel, onNavigateBack: () -> Unit = {
                         Text("Estimated HbA1c", fontWeight = FontWeight.Bold, color = glucoseAccent.onBg)
                         Text("Based on 3 months data", fontSize = 12.sp, color = glucoseAccent.onBg)
                     }
-                    Text("${String.format("%.1f", hba1c)}%", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = glucoseAccent.onBg)
+                    Text("${String.format(java.util.Locale.US, "%.1f", hba1c)}%", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = glucoseAccent.onBg)
                 }
             }
             Spacer(modifier = Modifier.height(24.dp))

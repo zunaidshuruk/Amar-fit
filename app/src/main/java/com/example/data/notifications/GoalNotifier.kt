@@ -25,7 +25,7 @@ object GoalNotifier {
     fun weekKey(date: LocalDate): String {
         val year = date.get(IsoFields.WEEK_BASED_YEAR)
         val week = date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
-        return "%d-W%02d".format(year, week)
+        return "%d-W%02d".format(java.util.Locale.US, year, week)
     }
 
     /** Number of days from Monday of [today]'s week up to [today] with any exercise recorded. */
