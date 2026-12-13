@@ -420,7 +420,7 @@ fun ActivitySection(viewModel: ShasthoViewModel) {
                                 overflow = TextOverflow.Ellipsis
                             )
                             val timeStr = Instant.ofEpochMilli(session.startTime).atZone(zone).format(DateTimeFormatter.ofPattern("h:mm a"))
-                            val distText = if (session.distanceMeters >= 100f) " • %.1f km".format(session.distanceMeters / 1000f) else ""
+                            val distText = if (session.distanceMeters >= 100f) " • %.1f km".format(java.util.Locale.US, session.distanceMeters / 1000f) else ""
                             Text(
                                 text = "$timeStr • ${session.durationMinutes} min$distText",
                                 fontSize = 12.sp,

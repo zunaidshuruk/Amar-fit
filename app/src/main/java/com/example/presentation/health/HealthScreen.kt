@@ -242,7 +242,7 @@ fun HealthScreen(viewModel: ShasthoViewModel, navController: NavController) {
                 Text(text = "BODY FAT %", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(16.dp))
                 if (bodyFatPercent != null) {
-                    Text(text = String.format("%.1f%%", bodyFatPercent), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = weightAccent.onBg)
+                    Text(text = String.format(java.util.Locale.US, "%.1f%%", bodyFatPercent), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = weightAccent.onBg)
                 } else {
                     Text(text = "--", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = weightAccent.onBg)
                     Spacer(modifier = Modifier.height(4.dp))
