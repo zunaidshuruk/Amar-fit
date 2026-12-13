@@ -43,6 +43,7 @@ You agree not to:
 - Friend requests require mutual acceptance before any data is shared.
 - Adding a friend, joining the leaderboard, or starting a challenge means certain data (name, streak, points, badges, and — for accepted friends — daily progress) becomes visible to that friend or, for the leaderboard, to other users generally.
 - You can remove a friend or decline a request at any time to stop sharing this data with them going forward.
+- You can block a person from the friends list, a message thread, a friend request or the leaderboard. A blocked person cannot send you friend requests, messages or kudos or see your daily progress, and is not told that you blocked them. You can unblock them in the Requests tab. You can also report a person; reports are read by the KardIQ team to protect other users.
 - Challenges award in-app points and badges only; they carry no real-world monetary value.
 
 ## 6. AI Features

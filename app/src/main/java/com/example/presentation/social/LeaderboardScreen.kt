@@ -25,7 +25,17 @@ fun LeaderboardScreen(viewModel: ShasthoViewModel, onNavigateBack: () -> Unit = 
     val leaderboard by viewModel.leaderboard.collectAsState()
     val myUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
 
+    var safetyTarget by remember { mutableStateOf<SafetyTarget?>(null) }
+    val actionMessage by viewModel.friendActionMessage.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+
     LaunchedEffect(Unit) { viewModel.fetchLeaderboard() }
+    LaunchedEffect(actionMessage) {
+        actionMessage?.let {
+            android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_SHORT).show()
+            viewModel.clearFriendActionMessage()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -76,11 +86,21 @@ fun LeaderboardScreen(viewModel: ShasthoViewModel, onNavigateBack: () -> Unit = 
                                 }
                             }
                         }
-                        Text("${entry.points} pts", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("${entry.points} pts", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
+                            if (!isMe) {
+                                SafetyMenuButton(
+                                    onReport = { safetyTarget = SafetyTarget(entry.uid, entry.name, com.example.data.social.BlockReport.Source.LEADERBOARD, true) },
+                                    onBlock = { safetyTarget = SafetyTarget(entry.uid, entry.name, com.example.data.social.BlockReport.Source.LEADERBOARD, false) }
+                                )
+                            }
+                        }
                     }
                 }
                 item { Spacer(modifier = Modifier.height(88.dp)) }
             }
         }
     }
+
+    SafetyDialogs(viewModel = viewModel, target = safetyTarget, onClear = { safetyTarget = null })
 }

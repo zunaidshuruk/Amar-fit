@@ -21,6 +21,8 @@ Firestore path the app uses.
 | `activity_events/{id}` (top level, the social feed) | signed-in read; posted by its owner; the owner may delete |
 | `kudos/{id}` | sender and recipient read; the sender creates |
 | `dm_threads/{pair}/messages/{id}` | accepted friends only; immutable; the sender may delete |
+| `blocks/{blocker}_{blocked}` (added 2026-12-13) | only the blocker creates, lists and deletes; other rules check it exists (friend request, kudos, direct message, friend progress) |
+| `reports/{reporter}_{reported}` (added 2026-12-13) | create-only from the app, one per pair; nobody reads them in the app (console only) |
 
 * **Push tokens** are written to `users/{uid}` (private); the app removes any old copy from `public_profiles`, which the rules allow
   because the resulting document has no token fields. `scripts/send_push_notifications.js` reads the private document first.

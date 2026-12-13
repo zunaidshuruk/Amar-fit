@@ -41,6 +41,15 @@ fun DirectMessageScreen(
     val listState = rememberLazyListState()
     val dmErrorMessage by viewModel.dmErrorMessage.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
+    var safetyTarget by remember { mutableStateOf<SafetyTarget?>(null) }
+    val otherUid = remember(pairId, myUid) { com.example.data.social.BlockReport.otherUidOfPair(pairId, myUid) }
+    val actionMessage by viewModel.friendActionMessage.collectAsState()
+    LaunchedEffect(actionMessage) {
+        actionMessage?.let {
+            android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_SHORT).show()
+            viewModel.clearFriendActionMessage()
+        }
+    }
 
     LaunchedEffect(pairId, friendName) { viewModel.startObservingMessages(pairId, friendName) }
     DisposableEffect(Unit) { onDispose { viewModel.stopObservingMessages() } }
@@ -77,6 +86,14 @@ fun DirectMessageScreen(
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    if (otherUid != null) {
+                        SafetyMenuButton(
+                            onReport = { safetyTarget = SafetyTarget(otherUid, friendName, com.example.data.social.BlockReport.Source.MESSAGE, true) },
+                            onBlock = { safetyTarget = SafetyTarget(otherUid, friendName, com.example.data.social.BlockReport.Source.MESSAGE, false) }
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -249,6 +266,9 @@ fun DirectMessageScreen(
             item { Spacer(modifier = Modifier.height(12.dp)) }
         }
     }
+
+    // blocking someone from the chat closes the chat
+    SafetyDialogs(viewModel = viewModel, target = safetyTarget, onClear = { safetyTarget = null }, onFinished = onNavigateBack)
 }
 
 @Composable
