@@ -14,6 +14,8 @@ enum class AiEngineSetting {
 enum class AssistantRoute {
     CLOUD,
     ON_DEVICE,
+    /** The phone model reads a food message into log entries (see OfflineFoodLog). */
+    ON_DEVICE_FOOD_LOG,
     NEEDS_SETUP,
     NEEDS_INTERNET,
     NEEDS_CLOUD_ENGINE
@@ -125,6 +127,8 @@ object AssistantRouter {
             AiEngineSetting.CLOUD -> return AssistantRoute.CLOUD
             AiEngineSetting.ON_DEVICE -> {
                 if (!modelReady) return AssistantRoute.NEEDS_SETUP
+                // food logging runs on the phone when the person chose "This phone only"
+                if (OfflineFoodLog.looksLikeFoodLog(message)) return AssistantRoute.ON_DEVICE_FOOD_LOG
                 val emergency = isEmergency(message)
                 val cloudOnly = isCloudOnlyTopic(message)
                 if (cloudOnly && !emergency) {
@@ -136,6 +140,10 @@ object AssistantRouter {
                 if (!modelReady) return AssistantRoute.CLOUD
                 val emergency = isEmergency(message)
                 if (emergency) return AssistantRoute.ON_DEVICE
+                // food logging: the cloud is more accurate, so the phone does it only when there is no internet
+                if (OfflineFoodLog.looksLikeFoodLog(message)) {
+                    return if (online) AssistantRoute.CLOUD else AssistantRoute.ON_DEVICE_FOOD_LOG
+                }
                 val cloudOnly = isCloudOnlyTopic(message)
                 if (cloudOnly) {
                     return if (online) AssistantRoute.CLOUD else AssistantRoute.NEEDS_INTERNET
@@ -148,7 +156,7 @@ object AssistantRouter {
     fun notice(route: AssistantRoute): String {
         return when (route) {
             AssistantRoute.NEEDS_SETUP -> "Offline AI isn't set up yet. Open Settings > Offline AI (beta) to download the model, or switch the AI engine to Cloud."
-            AssistantRoute.NEEDS_INTERNET -> "This kind of question (food logging, calories, diet and workout plans, deep health reviews, health numbers) needs the cloud AI, and you're offline. Please try again when you have a connection."
+            AssistantRoute.NEEDS_INTERNET -> "This kind of question (calories, diet and workout plans, deep health reviews, health numbers) needs the cloud AI, and you're offline. Please try again when you have a connection."
             AssistantRoute.NEEDS_CLOUD_ENGINE -> "This needs the cloud AI because it involves food, calories, plans, deep health reviews or health numbers. Switch the AI engine to Auto or Cloud in Settings > Offline AI (beta) and ask again."
             else -> ""
         }

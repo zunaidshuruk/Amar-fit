@@ -148,7 +148,8 @@ class OnDeviceLlm(private val context: Context) {
         prompt: String,
         systemInstruction: String? = null,
         history: List<Pair<Boolean, String>> = emptyList(),
-        maxOutputTokens: Int? = null
+        maxOutputTokens: Int? = null,
+        temperature: Double = 0.7
     ): Flow<String> = flow {
         generationMutex.withLock {
             val eng = engine ?: throw IllegalStateException("Model engine is not loaded")
@@ -167,7 +168,7 @@ class OnDeviceLlm(private val context: Context) {
                 systemInstruction = if (!systemInstruction.isNullOrBlank()) Contents.of(systemInstruction) else null,
                 initialMessages = initialMessages,
                 maxOutputToken = maxOutputTokens,
-                samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.7)
+                samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = temperature)
             )
 
             val conversation = eng.createConversation(config)
