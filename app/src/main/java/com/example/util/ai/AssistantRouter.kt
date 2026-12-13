@@ -36,15 +36,16 @@ object AssistantRouter {
         if (HealthFactsBuilder.detectTopics(message).isNotEmpty()) {
             return true
         }
-        val lower = message.lowercase(Locale.US)
+        val lower = BanglaText.fold(message)
         val keywords = listOf(
             "my health", "my data", "my numbers", "how am i", "my progress",
             "what should i", "what should i do", "suggest", "advice", "improve", "lower my",
             "reduce", "diet", "workout", "meal", "exercise", "sleep", "glucose",
             "sugar", "pressure", "weight", "recommend", "plan", "food", "eat", "lunch", "dinner", "breakfast",
-            "ঘুম", "সুগার", "প্রেসার", "ওজন", "স্বাস্থ্য"
+            "ঘুম", "সুগার", "প্রেসার", "ওজন", "স্বাস্থ্য", "ব্যায়াম", "খাবার", "খাদ্য", "পানি", "হাঁটা", "হার্ট",
+            "রক্তচাপ", "চিনি", "কী করব", "কি করব", "পরামর্শ", "টিপস"
         )
-        return keywords.any { lower.contains(it) }
+        return BanglaText.containsAny(lower, keywords)
     }
 
     fun stripFooter(text: String): String {
@@ -78,13 +79,21 @@ object AssistantRouter {
     }
 
     fun isEmergency(message: String): Boolean {
-        val lower = message.lowercase(Locale.US)
+        val lower = BanglaText.fold(message)
         val keywords = listOf(
             "chest pain", "can't breathe", "cannot breathe", "trouble breathing",
             "unconscious", "fainted", "stroke", "severe bleeding", "overdose",
-            "suicide", "want to die", "heart attack", "বুকে ব্যথা", "শ্বাস নিতে পারছি না"
+            "suicide", "want to die", "heart attack", "bleeding a lot",
+            // Bangla (also in the spellings people actually type)
+            "বুকে ব্যথা", "বুকে চাপ", "বুকে চিনচিন", "বুক ব্যথা", "শ্বাস নিতে পারছি না", "শ্বাস নিতে কষ্ট", "নিঃশ্বাস নিতে পারছি না",
+            "শ্বাসকষ্ট", "শ্বাস কষ্ট", "দম বন্ধ", "অজ্ঞান", "জ্ঞান হারা", "স্ট্রোক", "হার্ট অ্যাটাক", "হার্ট এটাক", "হার্টঅ্যাটাক",
+            "প্রচুর রক্ত", "রক্তক্ষরণ", "অতিরিক্ত রক্ত", "আত্মহত্যা", "মরে যেতে চাই", "মরতে চাই", "বাঁচতে চাই না", "বেঁচে থাকতে চাই না",
+            "ওভারডোজ", "বিষ খেয়ে",
+            // Bangla written in English letters
+            "buke betha", "buke chap", "shash nite parchi na", "shash nite pari na", "nishash nite parchi na", "ghum theke uthche na",
+            "atmohotta", "morte chai", "bachte chai na"
         )
-        return keywords.any { lower.contains(it) }
+        return BanglaText.containsAny(lower, keywords)
     }
 
     private val ALWAYS_CLOUD = listOf(
@@ -95,13 +104,15 @@ object AssistantRouter {
         "dose", "dosage", "medicine", "medication", "insulin", "diabetes", "cholesterol",
         "normal", "too high", "too low", "dangerous", "is it safe", "healthy range",
         "target range", "diet chart", "diet plan", "diet",
-        "ইনসুলিন", "ওষুধ", "রেসিপি", "ওয়ার্কআউট", "ডায়েট"
+        "ইনসুলিন", "ওষুধ", "রেসিপি", "ওয়ার্কআউট", "ডায়েট",
+        "ওষধ", "ঔষধ", "মেডিসিন", "ডায়াবেটিস", "ডায়াবেটিক", "কোলেস্টেরল", "ডোজ", "প্ল্যান", "খাদ্যতালিকা", "খাবারের তালিকা",
+        "কী খাব", "কি খাব", "কী খাওয়া উচিত", "কি খাওয়া উচিত"
     )
 
     private val CLOUD_UNLESS_PERSONAL_DATA = listOf(
         "calorie", "protein", "carb", "glucose", "blood sugar", "sugar level",
         "blood pressure", "analyze", "analyse", "insight", "trend",
-        "ক্যালরি", "সুগার", "প্রেসার", "খাবার"
+        "ক্যালরি", "সুগার", "প্রেসার", "খাবার", "প্রোটিন", "কার্ব", "গ্লুকোজ", "ব্লাড সুগার", "ব্লাড প্রেসার", "রক্তচাপ", "বিশ্লেষণ"
     )
 
     fun isCloudOnlyTopic(message: String): Boolean {
@@ -112,11 +123,11 @@ object AssistantRouter {
         if (trimmed.length > 400 || trimmed.lines().size >= 3) {
             return true
         }
-        val lower = trimmed.lowercase(Locale.US)
-        if (ALWAYS_CLOUD.any { lower.contains(it) }) {
+        val lower = BanglaText.fold(trimmed)
+        if (BanglaText.containsAny(lower, ALWAYS_CLOUD)) {
             return true
         }
-        if (CLOUD_UNLESS_PERSONAL_DATA.any { lower.contains(it) } && !HealthFactsBuilder.isPersonalDataQuestion(message)) {
+        if (BanglaText.containsAny(lower, CLOUD_UNLESS_PERSONAL_DATA) && !HealthFactsBuilder.isPersonalDataQuestion(message)) {
             return true
         }
         return false
@@ -163,7 +174,7 @@ object AssistantRouter {
     }
 
     val ON_DEVICE_SYSTEM_PROMPT: String =
-        "You are KardIQ AI, a friendly health and fitness assistant inside the KardIQ app for users in Bangladesh. Answer in the same language the user writes in (English or Bangla). Be brief: at most 150 words unless the user asks for more. Use plain text and simple markdown (short bullet lists). Never use LaTeX or math markup; write numbers normally. You are not a doctor: do not diagnose, do not give medicine doses, and do not give blood-glucose, blood-pressure or calorie targets or normal ranges. You MAY suggest foods, drinks, habits and routines from the KARDIQ PROTOCOL section when one is provided: answer from it, name the entry you use, and never invent recipes, ingredients or amounts that are not in it. When a FACTS section is provided, use only the numbers in it, never calculate new totals or averages yourself, never say whether a number is good or bad, and if the user asks for data that is not in FACTS say you do not have it. For emergencies (chest pain, trouble breathing, severe bleeding, fainting, stroke signs, thoughts of self-harm) tell the user to call 999 or go to the nearest hospital right now. Never claim you logged or changed anything in the app. " + DeshiFoodRules.SHORT
+        "You are KardIQ AI, a friendly health and fitness assistant inside the KardIQ app for users in Bangladesh. Answer in the same language the user writes in (English or Bangla). Be brief: at most 150 words unless the user asks for more. Use plain text and simple markdown (short bullet lists). Never use LaTeX or math markup; write numbers normally. You are not a doctor: do not diagnose, do not give medicine doses, and do not give blood-glucose, blood-pressure or calorie targets or normal ranges. You MAY suggest foods, drinks, habits and routines from the KARDIQ PROTOCOL section when one is provided: answer from it, name the entry you use, and never invent recipes, ingredients or amounts that are not in it. When a FACTS section is provided, use only the numbers in it, never calculate new totals or averages yourself, never say whether a number is good or bad, and if the user asks for data that is not in FACTS say you do not have it. For emergencies (chest pain, trouble breathing, severe bleeding, fainting, stroke signs, thoughts of self-harm) tell the user to call 999 or go to the nearest hospital right now. Never claim you logged or changed anything in the app. When the user writes in Bangla, answer in simple everyday Bangla script (not English letters), keep numbers as 0-9 digits and keep units such as kg, mmol/L, mg/dL as they are, and prefer familiar words (ঘুম, ওজন, হাঁটা, পানি, খাবার) over formal or bookish ones. " + DeshiFoodRules.SHORT
 
     fun buildContext(profile: UserProfile, metrics: List<DailyMetric>): String {
         val profileParts = mutableListOf<String>()

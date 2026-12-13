@@ -3168,7 +3168,7 @@ class ShasthoViewModel(application: Application) : AndroidViewModel(application)
             try {
                 var text = ""
                 llm.generate(
-                    prompt = message.take(com.example.util.ai.OfflineFoodLog.MAX_MESSAGE_LENGTH),
+                    prompt = com.example.util.ai.OfflineFoodLog.prepare(message.take(com.example.util.ai.OfflineFoodLog.MAX_MESSAGE_LENGTH)),
                     systemInstruction = com.example.util.ai.OfflineFoodLog.SYSTEM_PROMPT,
                     maxOutputTokens = 700,
                     temperature = 0.2

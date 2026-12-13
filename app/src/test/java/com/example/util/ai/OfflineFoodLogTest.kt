@@ -108,9 +108,16 @@ class OfflineFoodLogTest {
         assertNull(OfflineFoodLog.lookup("1 cup eggplant curry"))
         assertNull(OfflineFoodLog.lookup("1 cup milk tea"))
         assertNull(OfflineFoodLog.lookup("1 plate fried rice"))
-        assertNull(OfflineFoodLog.lookup("khichuri"))
+        assertNull(OfflineFoodLog.lookup("1 plate rice pudding"))
+        assertNull(OfflineFoodLog.lookup("1 cup pineapple"))
+        assertNull(OfflineFoodLog.lookup("fruit salad"))
+        assertNull(OfflineFoodLog.lookup("1 slice pauruti"))
+        assertNull(OfflineFoodLog.lookup("ডালিম"))
+        assertNull(OfflineFoodLog.lookup("1 ইলিশ মাছ ভাজা"))
+        assertEquals("khichuri", OfflineFoodLog.lookup("1 plate khichuri")!!.keys.first())
         assertEquals("egg", OfflineFoodLog.lookup("2 boiled eggs")!!.keys.first())
-        assertEquals(listOf("biryani", "বিরিয়ানি"), OfflineFoodLog.lookup("1 plate chicken biryani")!!.keys)
+        assertTrue(OfflineFoodLog.lookup("1 plate chicken biryani")!!.keys.contains("biryani"))
+        assertTrue(OfflineFoodLog.lookup("1 plate kacchi")!!.keys.contains("biryani"))
     }
 
     @Test
@@ -210,5 +217,54 @@ class OfflineFoodLogTest {
         val body = vm.substringAfter("private suspend fun handleOfflineFoodLog(").substringBefore("private suspend fun executeCloudAssistant(")
         assertTrue("it must show the review card", body.contains("_pendingFoodLogEntries.value ="))
         assertFalse("it must not log food by itself", body.contains("logFoodEntriesBatch") || body.contains("logScannedFood"))
+    }
+
+    // ---- Bangla and Banglish (AP-8) ----
+
+    @Test
+    fun banglaAndBanglishFoodMessagesAreRecognised() {
+        assertTrue(OfflineFoodLog.looksLikeFoodLog("২টা ডিম আর এক কাপ চা খেয়েছি"))
+        assertTrue(OfflineFoodLog.looksLikeFoodLog("সকালে তিনটা পরোটা খাইছি"))
+        assertTrue(OfflineFoodLog.looksLikeFoodLog("ami 2 ta dim ar 1 cup bhat khaisi"))
+        assertTrue(OfflineFoodLog.looksLikeFoodLog("lunch e biryani khailam"))
+        assertFalse(OfflineFoodLog.looksLikeFoodLog("রাতে কী খাব"))
+        assertFalse(OfflineFoodLog.looksLikeFoodLog("ডিম খেলে কী হয়?"))
+    }
+
+    @Test
+    fun theMessageIsPreparedForTheModelWithDigitsAndEnglishMeanings() {
+        assertEquals(
+            "আজ সকালে 2 ডিম (egg) আর 1 কাপ চা (tea) খেয়েছি",
+            OfflineFoodLog.prepare("আজ সকালে ২টা ডিম আর এক কাপ চা খেয়েছি")
+        )
+        assertEquals("i ate 2 eggs", OfflineFoodLog.prepare("  I ATE 2 eggs "))
+        assertTrue(OfflineFoodLog.prepare("ভাত ".repeat(1000)).length <= OfflineFoodLog.MAX_MESSAGE_LENGTH + 120)
+    }
+
+    @Test
+    fun banglaDigitsInTheModelsAnswerAreRead() {
+        val items = OfflineFoodLog.parse("""[{"name":"২টা ডিম","calories":"১৫৬","carbs":"১","protein":13,"fat":11,"mealType":""}]""", "ডিম খেয়েছি", 8)
+        assertEquals(156, items[0].calories)
+        assertEquals("Breakfast", items[0].mealType)
+    }
+
+    @Test
+    fun banglaNamesAreCheckedAgainstTheReferenceToo() {
+        assertEquals(78 * 2, OfflineFoodLog.check("২টা ডিম", 900.0, 0.0, 0.0, 0.0, "Breakfast").calories)
+        assertEquals(150, OfflineFoodLog.check("1 piece মাছ", 20.0, 0.0, 0.0, 0.0, "Lunch").calories)
+        assertEquals(450, OfflineFoodLog.check("1 plate কাচ্চি", 80.0, 0.0, 0.0, 0.0, "Lunch").calories)
+    }
+
+    @Test
+    fun banglaMealWordsAreUnderstood() {
+        assertEquals("Snack", OfflineFoodLog.mealFor("বিকেলে চা খেয়েছি", 8))
+        assertEquals("Lunch", OfflineFoodLog.mealFor("লাঞ্চে ভাত খেয়েছি", 8))
+        assertEquals("Breakfast", OfflineFoodLog.mealFor("সকালের নাস্তায় রুটি খেয়েছি", 20))
+        assertEquals("Dinner", OfflineFoodLog.mealFor("ডিনারে পোলাও খেয়েছি", 8))
+    }
+
+    @Test
+    fun theMealIsLeftBlankByTheModelWhenTheUserDidNotSayIt() {
+        assertTrue(OfflineFoodLog.SYSTEM_PROMPT.contains("otherwise use \"\""))
     }
 }
