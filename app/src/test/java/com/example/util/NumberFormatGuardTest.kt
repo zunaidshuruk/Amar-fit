@@ -7,7 +7,7 @@ import org.junit.Test
 /**
  * Numbers shown to the user or sent to the AI must not depend on the phone's language.
  * With a comma-decimal locale "%.1f" prints "72,5" and a Bangla locale prints Bangla digits in "%02d:%02d",
- * so every format call that uses a % pattern must pass Locale.US.
+ * so every format call that uses a % pattern must pass Locale.US (the check scans whole files, so a call split over two lines is covered).
  */
 class NumberFormatGuardTest {
 
