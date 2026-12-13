@@ -16,13 +16,14 @@ class NumberFormatGuardTest {
     @Test
     fun everyPercentFormatCallPassesALocale() {
         val literalFormat = Regex(""""(?:[^"\\\n$]|\\.)*%[0-9.,]*[dfs](?:[^"\\\n$]|\\.)*"\s*\.format\((?!\s*(?:java\.util\.)?Locale)""")
-        val stringFormat = Regex("""String\.format\(\s*(?!(?:java\.util\.)?Locale)""")
+        val stringFormat = Regex("""String\.format\((?!\s*(?:java\.util\.)?Locale)""")
         val offenders = File(appDir(), "src/main/java").walkTopDown().filter { it.isFile && it.extension == "kt" }.flatMap { f ->
-            f.readLines().mapIndexedNotNull { i, line ->
-                val t = line.trim()
-                if (t.startsWith("//") || t.startsWith("*")) null
-                else if (literalFormat.containsMatchIn(line) || stringFormat.containsMatchIn(line)) "${f.name}:${i + 1}" else null
-            }
+            val text = f.readText()
+            (literalFormat.findAll(text) + stringFormat.findAll(text)).map { m ->
+                val line = text.substring(0, m.range.first).count { it == '\n' } + 1
+                val lineText = text.lines()[line - 1].trim()
+                if (lineText.startsWith("//") || lineText.startsWith("*")) null else "${f.name}:$line"
+            }.filterNotNull()
         }.toList()
         assertTrue("These format calls need Locale.US: $offenders", offenders.isEmpty())
     }
