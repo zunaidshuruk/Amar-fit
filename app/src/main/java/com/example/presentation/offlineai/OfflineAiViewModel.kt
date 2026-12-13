@@ -19,6 +19,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.util.ai.AiEngineSetting
 import com.example.util.ai.BenchmarkResult
 import com.example.util.ai.LoadResult
+import com.example.util.ai.ModelTier
+import com.example.util.ai.ModelTiers
 import com.example.util.ai.OnDeviceBenchmark
 import com.example.util.ai.OnDeviceLlm
 import com.example.util.ai.OnDeviceModelStore
@@ -74,6 +76,16 @@ class OfflineAiViewModel(application: Application) : AndroidViewModel(applicatio
     private val _modelUrlInput = MutableStateFlow("https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm")
     val modelUrlInput: StateFlow<String> = _modelUrlInput.asStateFlow()
 
+    /** The tier whose link is in the box, or null when the person typed a custom link. */
+    private val _selectedTier = MutableStateFlow<ModelTier?>(ModelTier.STANDARD)
+    val selectedTier: StateFlow<ModelTier?> = _selectedTier.asStateFlow()
+
+    private val _deviceRamBytes = MutableStateFlow(0L)
+    val deviceRamBytes: StateFlow<Long> = _deviceRamBytes.asStateFlow()
+
+    private val _gemmaLicenseAccepted = MutableStateFlow(false)
+    val gemmaLicenseAccepted: StateFlow<Boolean> = _gemmaLicenseAccepted.asStateFlow()
+
     private val _modelSizeLabel = MutableStateFlow("Checking size…")
     val modelSizeLabel: StateFlow<String> = _modelSizeLabel.asStateFlow()
 
@@ -118,6 +130,14 @@ class OfflineAiViewModel(application: Application) : AndroidViewModel(applicatio
         val prefs = application.getSharedPreferences("ShasthoPrefs", Context.MODE_PRIVATE)
         _useGpu.value = prefs.getBoolean("ai_use_gpu", true)
         _enableMtp.value = prefs.getBoolean("ai_use_mtp", true)
+        _gemmaLicenseAccepted.value = prefs.getBoolean("gemma_license_accepted", false)
+        try {
+            val memInfo = android.app.ActivityManager.MemoryInfo()
+            (application.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.getMemoryInfo(memInfo)
+            _deviceRamBytes.value = memInfo.totalMem
+        } catch (e: Exception) {
+            _deviceRamBytes.value = 0L
+        }
 
         refreshModelFileState()
         checkRemoteSize()
@@ -142,7 +162,21 @@ class OfflineAiViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun setModelUrl(url: String) {
         _modelUrlInput.value = url
+        _selectedTier.value = ModelTiers.tierForUrl(url)
         checkRemoteSize()
+    }
+
+    /** Puts the tier's link in the box. A tier that is not available yet (file not hosted or not tested) is ignored. */
+    fun selectTier(tier: ModelTier) {
+        val info = ModelTiers.info(tier)
+        if (!info.available) return
+        setModelUrl(info.url)
+    }
+
+    fun acceptGemmaLicense() {
+        getApplication<Application>().getSharedPreferences("ShasthoPrefs", Context.MODE_PRIVATE)
+            .edit().putBoolean("gemma_license_accepted", true).apply()
+        _gemmaLicenseAccepted.value = true
     }
 
     fun checkRemoteSize() {
@@ -267,7 +301,13 @@ class OfflineAiViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
 
-        val expectedSize = if (remoteSizeBytes > 0) remoteSizeBytes else 3L * 1024L * 1024L * 1024L
+        val linkTier = ModelTiers.tierForUrl(rawUrl)
+        if (linkTier != null && ModelTiers.info(linkTier).needsLicenseNotice && !_gemmaLicenseAccepted.value) {
+            _downloadState.value = DownloadState.Failed("Please read and accept the ${ModelTiers.LICENSE_TITLE} first.")
+            return
+        }
+
+        val expectedSize = if (remoteSizeBytes > 0) remoteSizeBytes else (linkTier?.let { ModelTiers.info(it).approxBytes } ?: (3L * 1024L * 1024L * 1024L))
         val spaceError = checkFreeSpace(expectedSize)
         if (spaceError != null) {
             _downloadState.value = DownloadState.Failed(spaceError)
@@ -492,7 +532,7 @@ class OfflineAiViewModel(application: Application) : AndroidViewModel(applicatio
             val result = llm.load(
                 modelPath = file.absolutePath,
                 useGpu = _useGpu.value,
-                enableMtp = _enableMtp.value
+                enableMtp = _enableMtp.value && ModelTiers.supportsMtp(file.name)
             )
             lastLoadResult = result
             if (result.ok) {

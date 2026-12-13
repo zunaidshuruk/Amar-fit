@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.util.ai.AiEngineSetting
+import com.example.util.ai.ModelTier
+import com.example.util.ai.ModelTiers
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,9 +49,13 @@ fun OfflineAiScreen(
     val benchmarkResults by viewModel.benchmarkResults.collectAsState()
     val modelUrlInput by viewModel.modelUrlInput.collectAsState()
     val modelSizeLabel by viewModel.modelSizeLabel.collectAsState()
+    val selectedTier by viewModel.selectedTier.collectAsState()
+    val deviceRamBytes by viewModel.deviceRamBytes.collectAsState()
+    val gemmaLicenseAccepted by viewModel.gemmaLicenseAccepted.collectAsState()
 
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     var showReplaceConfirmDialog by remember { mutableStateOf(false) }
+    var showLicenseDialog by remember { mutableStateOf(false) }
     var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var chatInputText by remember { mutableStateOf("") }
 
@@ -253,10 +259,54 @@ fun OfflineAiScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
+                    Text(
+                        text = "Choose a model size",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "This phone has ${ModelTiers.ramLabel(deviceRamBytes)} of memory. Suggested: ${ModelTiers.info(ModelTiers.suggest(deviceRamBytes)).title}.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    for (info in ModelTiers.ALL) {
+                        val isSelected = selectedTier == info.tier
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 2.dp)
+                                .clickable(enabled = info.available && downloadState !is DownloadState.Downloading) { viewModel.selectTier(info.tier) },
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = null,
+                                enabled = info.available && downloadState !is DownloadState.Downloading
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = "${info.title}: ${info.modelName}" + if (info.available) "" else " (coming soon)",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (info.available) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = info.summary,
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
                         value = modelUrlInput,
                         onValueChange = { viewModel.setModelUrl(it) },
-                        label = { Text("Model link (direct .litertlm URL)") },
+                        label = { Text("Model link (direct .litertlm URL, advanced)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -268,7 +318,7 @@ fun OfflineAiScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Smaller models (under 1 GB, such as Gemma 3 1B) use less space but answer less well. Download the file in your browser and use Import.",
+                        text = "You can also paste your own link, or download a .litertlm file in your browser and use Import.",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 16.sp
@@ -314,7 +364,14 @@ fun OfflineAiScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = {
-                                val action = { viewModel.startDownload() }
+                                val needsLicense = selectedTier?.let { ModelTiers.info(it).needsLicenseNotice } == true && !gemmaLicenseAccepted
+                                val action: () -> Unit = {
+                                    if (needsLicense) {
+                                        showLicenseDialog = true
+                                    } else {
+                                        viewModel.startDownload()
+                                    }
+                                }
                                 if (modelState.exists) {
                                     pendingAction = action
                                     showReplaceConfirmDialog = true
@@ -704,6 +761,30 @@ fun OfflineAiScreen(
                         pendingAction = null
                     }
                 ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showLicenseDialog) {
+        AlertDialog(
+            onDismissRequest = { showLicenseDialog = false },
+            title = { Text(ModelTiers.LICENSE_TITLE) },
+            text = { Text(ModelTiers.LICENSE_NOTICE) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLicenseDialog = false
+                        viewModel.acceptGemmaLicense()
+                        viewModel.startDownload()
+                    }
+                ) {
+                    Text("I agree and download", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLicenseDialog = false }) {
                     Text("Cancel")
                 }
             }

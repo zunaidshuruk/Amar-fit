@@ -62,7 +62,7 @@ class OnDeviceLlm(private val context: Context) {
         }
         val prefs = context.getSharedPreferences("ShasthoPrefs", Context.MODE_PRIVATE)
         val useGpu = prefs.getBoolean("ai_use_gpu", true)
-        val enableMtp = prefs.getBoolean("ai_use_mtp", true)
+        val enableMtp = prefs.getBoolean("ai_use_mtp", true) && ModelTiers.supportsMtp(modelFile.name)
         load(modelFile.absolutePath, useGpu = useGpu, enableMtp = enableMtp)
     }
 
