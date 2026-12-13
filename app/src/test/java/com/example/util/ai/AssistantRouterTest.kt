@@ -73,8 +73,8 @@ class AssistantRouterTest {
         val r1 = AssistantRouter.route("Hello", AiEngineSetting.ON_DEVICE, modelReady = false, online = true)
         assertEquals(AssistantRoute.NEEDS_SETUP, r1)
 
-        // ON_DEVICE + "log my lunch" -> NEEDS_CLOUD_ENGINE
-        val r2 = AssistantRouter.route("log my lunch", AiEngineSetting.ON_DEVICE, modelReady = true, online = true)
+        // ON_DEVICE + "give me a diet chart" -> NEEDS_CLOUD_ENGINE (food logging itself now runs on the phone, see OfflineFoodLogTest)
+        val r2 = AssistantRouter.route("give me a diet chart", AiEngineSetting.ON_DEVICE, modelReady = true, online = true)
         assertEquals(AssistantRoute.NEEDS_CLOUD_ENGINE, r2)
 
         // ON_DEVICE + "I have chest pain" -> ON_DEVICE
