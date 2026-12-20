@@ -128,6 +128,9 @@ class MainActivity : ComponentActivity() {
     
     NotificationHelper.createNotificationChannel(this)
 
+    // ads consent (Google's consent form where one is required); ads load only after this allows them
+    com.example.data.subscription.AdConsentManager.gather(this)
+
     // downloaded update APKs (about 105 MB each) are deleted as soon as that update is installed (also done right after an update by BootReceiver)
     if (BuildConfig.ENABLE_SELF_UPDATE) {
         val appContextForCleanup = applicationContext

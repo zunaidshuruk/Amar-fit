@@ -60,6 +60,7 @@ fun SubscriptionScreen(
     val context = LocalContext.current
     val activity = context as? Activity
     val currentTier = state.effectiveTier
+    val privacyOptionsRequired by com.example.data.subscription.AdConsentManager.privacyOptionsRequired.collectAsState()
 
     if (state.billingMessage != null) {
         AlertDialog(
@@ -215,6 +216,45 @@ fun SubscriptionScreen(
                         }
                     }
                 )
+            }
+        }
+
+        if (currentTier != SubscriptionTier.BASIC) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            val sku = currentTier.playProductId
+                            val pkg = context.packageName.removeSuffix(".debug")
+                            val url = if (sku != null) "https://play.google.com/store/account/subscriptions?sku=$sku&package=$pkg"
+                            else "https://play.google.com/store/account/subscriptions"
+                            openLink(context, url)
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("cancel_subscription_button"),
+                        shape = RoundedCornerShape(16.dp)
+                    ) { Text("Cancel subscription (opens Google Play)") }
+                    OutlinedButton(
+                        onClick = { openLink(context, "https://play.google.com/store/account/orderhistory") },
+                        modifier = Modifier.fillMaxWidth().testTag("request_refund_button"),
+                        shape = RoundedCornerShape(16.dp)
+                    ) { Text("Request a refund (opens Google Play)") }
+                    Text(
+                        text = "In Google Play, open your KardIQ order and choose \"Request a refund\". Google usually decides within 48 hours of purchase. Once the refund goes through, your plan returns to Basic by itself. Need help? Email zunaid.shuruk@gmail.com.",
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        if (privacyOptionsRequired && activity != null) {
+            item {
+                OutlinedButton(
+                    onClick = { com.example.data.subscription.AdConsentManager.showPrivacyOptions(activity) },
+                    modifier = Modifier.fillMaxWidth().testTag("ad_privacy_choices_button"),
+                    shape = RoundedCornerShape(16.dp)
+                ) { Text("Ad privacy choices") }
             }
         }
 
@@ -380,5 +420,15 @@ private fun TierFeatureRow(text: String, included: Boolean) {
             fontSize = 13.sp,
             color = if (included) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+private fun openLink(context: android.content.Context, url: String) {
+    try {
+        context.startActivity(
+            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    } catch (_: Exception) {
     }
 }

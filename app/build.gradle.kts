@@ -166,6 +166,7 @@ dependencies {
   implementation(libs.zxing.core)
   implementation(libs.billing.ktx)
   implementation(libs.play.services.ads)
+  implementation(libs.ump)
   implementation("com.google.ai.edge.litertlm:litertlm-android:0.17.1")
   // implementation(libs.play.services.location)
   implementation(libs.retrofit)

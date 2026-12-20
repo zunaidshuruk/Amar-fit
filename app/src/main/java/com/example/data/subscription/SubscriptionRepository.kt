@@ -119,17 +119,14 @@ object SubscriptionRepository {
         ).await()
     }
 
-    /** Removes everything the subscription system stores about this user (called by account deletion). */
-    suspend fun deleteAllForUser(uid: String) {
+    /**
+     * Account deletion keeps the plan record, the monthly AI credit counters and the AI-response reports
+     * (disclosed in the privacy policy). It only removes old purchase-token records, which the app no longer writes.
+     */
+    suspend fun deletePurchaseRecordsForUser(uid: String) {
         require(uid.isNotBlank())
-        db.collection(COL_SUBSCRIPTIONS).document(uid).delete().await()
-        val months = db.collection(COL_AI_USAGE).document(uid).collection(COL_MONTHS).get().await()
-        for (doc in months.documents) doc.reference.delete().await()
-        db.collection(COL_AI_USAGE).document(uid).delete().await()
         val purchases = db.collection(COL_PURCHASE_VERIFICATIONS).whereEqualTo("uid", uid).get().await()
         for (doc in purchases.documents) doc.reference.delete().await()
-        val reports = db.collection(COL_AI_REPORTS).whereEqualTo("reporterUid", uid).get().await()
-        for (doc in reports.documents) doc.reference.delete().await()
     }
 
     // --- Admin operations (enforced by firestore.rules isAdmin()) ---

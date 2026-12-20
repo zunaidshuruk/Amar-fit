@@ -273,8 +273,7 @@ service cloud.firestore {
         && request.resource.data.status in ['active', 'grace', 'canceled', 'expired']
         && request.resource.data.adminNote is string
         && request.resource.data.adminNote.size() <= 500;
-      // a user may remove their own record (account deletion); admins may remove any
-      allow delete: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+      allow delete: if isAdmin();
     }
 
     // Monthly AI credit counter. Users can read their own usage and only increment by +1;
@@ -295,14 +294,7 @@ service cloud.firestore {
         && resource.data.creditsUsed is int
         && request.resource.data.creditsUsed == resource.data.creditsUsed + 1
       );
-      // owners may delete their own counters (account deletion); admins may delete any
-      allow delete: if isAdmin() || (request.auth != null && request.auth.uid == uid);
-    }
-
-    // The ai_usage/{uid} parent document itself (account deletion removes it if it exists).
-    match /ai_usage/{uid} {
-      allow read, delete: if (request.auth != null && request.auth.uid == uid) || isAdmin();
-      allow create, update: if false;
+      allow delete: if isAdmin();
     }
 
     // Old purchase records (the app no longer writes new ones: Google Play on the phone decides the plan).
@@ -322,10 +314,8 @@ service cloud.firestore {
         && request.resource.data.status == 'open'
         && request.resource.data.note is string && request.resource.data.note.size() <= 500
         && request.resource.data.snippet is string && request.resource.data.snippet.size() <= 600;
-      allow read: if isAdmin() || (request.auth != null && resource.data.reporterUid == request.auth.uid);
-      allow update: if isAdmin();
-      // the reporter may delete their own reports (account deletion); admins may delete any
-      allow delete: if isAdmin() || (request.auth != null && resource.data.reporterUid == request.auth.uid);
+      allow read, update: if isAdmin();
+      allow delete: if false;
     }
   }
 }
