@@ -35,10 +35,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.example.ui.components.MarkdownText
@@ -51,9 +47,6 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
-import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
-import java.util.concurrent.Executors
 
 import org.json.JSONObject
 
@@ -153,6 +146,9 @@ fun ScannerScreen(viewModel: ShasthoViewModel, onNavigateBack: () -> Unit, onNav
                             .addOnFailureListener { e ->
                                 viewModel.setScanResultDirect("""{"name": "Scan Failed", "category": "Scan Error", "calories": 0, "carbs": 0, "protein": 0, "fat": 0, "description": "Error reading barcode: ${e.message}"}""")
                             }
+                            .addOnCompleteListener {
+                                scanner.close()
+                            }
                     }
                 },
                 onClose = onNavigateBack
@@ -171,29 +167,35 @@ fun ScannerScreen(viewModel: ShasthoViewModel, onNavigateBack: () -> Unit, onNav
             ) {
                 Surface(
                     onClick = { scanMode = ScanMode.SCAN_MEAL },
+                    modifier = Modifier.heightIn(min = 48.dp),
                     shape = RoundedCornerShape(20.dp),
                     color = if (scanMode == ScanMode.SCAN_MEAL) MaterialTheme.colorScheme.primary else Color.Transparent,
                     contentColor = if (scanMode == ScanMode.SCAN_MEAL) MaterialTheme.colorScheme.onPrimary else Color.White
                 ) {
-                    Text(
-                        text = "Scan Meal",
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        fontSize = 14.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "Scan Meal",
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            fontSize = 14.sp,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                        )
+                    }
                 }
                 Surface(
                     onClick = { scanMode = ScanMode.SCAN_BARCODE },
+                    modifier = Modifier.heightIn(min = 48.dp),
                     shape = RoundedCornerShape(20.dp),
                     color = if (scanMode == ScanMode.SCAN_BARCODE) MaterialTheme.colorScheme.primary else Color.Transparent,
                     contentColor = if (scanMode == ScanMode.SCAN_BARCODE) MaterialTheme.colorScheme.onPrimary else Color.White
                 ) {
-                    Text(
-                        text = "Scan Barcode",
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        fontSize = 14.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "Scan Barcode",
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            fontSize = 14.sp,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                        )
+                    }
                 }
             }
 
@@ -382,7 +384,6 @@ fun CameraPreviewView(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val imageCapture = remember { ImageCapture.Builder().build() }
-    val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
 
     Box(modifier = Modifier.fillMaxSize()) {
         AndroidView(
@@ -471,12 +472,13 @@ fun CameraPreviewView(
 
 // Convert ImageProxy to Bitmap. Handling YUV_420_888 to JPEG usually provided by takePicture
 private fun imageProxyToBitmap(image: ImageProxy): Bitmap? {
+    if (image.planes.isEmpty()) return null
     val planeProxy = image.planes[0]
     val buffer: ByteBuffer = planeProxy.buffer
     val bytes = ByteArray(buffer.remaining())
     buffer.get(bytes)
-    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-    
+    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+
     // Handle rotation
     val matrix = Matrix()
     matrix.postRotate(image.imageInfo.rotationDegrees.toFloat())
@@ -484,9 +486,13 @@ private fun imageProxyToBitmap(image: ImageProxy): Bitmap? {
 }
 
 private fun encodeBitmapToBase64(bitmap: Bitmap): String {
+    if (bitmap.width <= 0 || bitmap.height <= 0) return ""
     // Resize bitmap to reduce payload size (Gemini API limit)
-    val scaledBitmap = Bitmap.createScaledBitmap(bitmap, 512, (512.toFloat() / bitmap.width * bitmap.height).toInt(), true)
-    val outputStream = ByteArrayOutputStream()
-    scaledBitmap.compress(Bitmap.CompressFormat.JPEG, 70, outputStream)
-    return Base64.encodeToString(outputStream.toByteArray(), Base64.NO_WRAP)
+    val targetHeight = (512.toFloat() / bitmap.width * bitmap.height).toInt().coerceAtLeast(1)
+    val scaledBitmap = Bitmap.createScaledBitmap(bitmap, 512, targetHeight, true)
+    return ByteArrayOutputStream().use { outputStream ->
+        scaledBitmap.compress(Bitmap.CompressFormat.JPEG, 70, outputStream)
+        if (scaledBitmap != bitmap) scaledBitmap.recycle()
+        Base64.encodeToString(outputStream.toByteArray(), Base64.NO_WRAP)
+    }
 }

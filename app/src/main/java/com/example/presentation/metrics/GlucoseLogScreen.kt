@@ -6,7 +6,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,6 +71,19 @@ fun GlucoseLogScreen(viewModel: ShasthoViewModel, onNavigateBack: () -> Unit = {
     var beforeDinnerInput by remember { mutableStateOf(today?.bloodGlucoseBeforeDinner?.takeIf { it > 0 }?.let { formatGlucoseNumber(it, useMgdl) } ?: "") }
     var afterDinnerInput by remember { mutableStateOf(today?.bloodGlucoseAfterDinner?.takeIf { it > 0 }?.let { formatGlucoseNumber(it, useMgdl) } ?: "") }
     var specimenSource by remember { mutableStateOf(today?.bloodGlucoseSpecimenSource?.takeIf { it != "Not set" } ?: "Not set") }
+    var hasLocalEdits by remember { mutableStateOf(false) }
+    LaunchedEffect(today, useMgdl) {
+        if (!hasLocalEdits && today != null) {
+            val t = today!!
+            beforeBreakfastInput = t.bloodGlucoseBeforeBreakfast.takeIf { it > 0 }?.let { formatGlucoseNumber(it, useMgdl) } ?: ""
+            afterBreakfastInput = t.bloodGlucoseAfterBreakfast.takeIf { it > 0 }?.let { formatGlucoseNumber(it, useMgdl) } ?: ""
+            beforeLunchInput = t.bloodGlucoseBeforeLunch.takeIf { it > 0 }?.let { formatGlucoseNumber(it, useMgdl) } ?: ""
+            afterLunchInput = t.bloodGlucoseAfterLunch.takeIf { it > 0 }?.let { formatGlucoseNumber(it, useMgdl) } ?: ""
+            beforeDinnerInput = t.bloodGlucoseBeforeDinner.takeIf { it > 0 }?.let { formatGlucoseNumber(it, useMgdl) } ?: ""
+            afterDinnerInput = t.bloodGlucoseAfterDinner.takeIf { it > 0 }?.let { formatGlucoseNumber(it, useMgdl) } ?: ""
+            specimenSource = t.bloodGlucoseSpecimenSource.takeIf { it.isNotBlank() && it != "Not set" } ?: "Not set"
+        }
+    }
     var expandedSpecimenSource by remember { mutableStateOf(false) }
     val specimenSourceOptions = listOf("Not set", "Interstitial fluid", "Capillary blood", "Plasma", "Serum", "Tears", "Whole blood")
 
@@ -171,14 +183,14 @@ fun GlucoseLogScreen(viewModel: ShasthoViewModel, onNavigateBack: () -> Unit = {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         value = beforeBreakfastInput,
-                        onValueChange = { beforeBreakfastInput = it },
+                        onValueChange = { beforeBreakfastInput = it; hasLocalEdits = true },
                         label = { Text("Before") },
                         modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                     OutlinedTextField(
                         value = afterBreakfastInput,
-                        onValueChange = { afterBreakfastInput = it },
+                        onValueChange = { afterBreakfastInput = it; hasLocalEdits = true },
                         label = { Text("After") },
                         modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -191,14 +203,14 @@ fun GlucoseLogScreen(viewModel: ShasthoViewModel, onNavigateBack: () -> Unit = {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         value = beforeLunchInput,
-                        onValueChange = { beforeLunchInput = it },
+                        onValueChange = { beforeLunchInput = it; hasLocalEdits = true },
                         label = { Text("Before") },
                         modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                     OutlinedTextField(
                         value = afterLunchInput,
-                        onValueChange = { afterLunchInput = it },
+                        onValueChange = { afterLunchInput = it; hasLocalEdits = true },
                         label = { Text("After") },
                         modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -211,14 +223,14 @@ fun GlucoseLogScreen(viewModel: ShasthoViewModel, onNavigateBack: () -> Unit = {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         value = beforeDinnerInput,
-                        onValueChange = { beforeDinnerInput = it },
+                        onValueChange = { beforeDinnerInput = it; hasLocalEdits = true },
                         label = { Text("Before") },
                         modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                     OutlinedTextField(
                         value = afterDinnerInput,
-                        onValueChange = { afterDinnerInput = it },
+                        onValueChange = { afterDinnerInput = it; hasLocalEdits = true },
                         label = { Text("After") },
                         modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -249,6 +261,7 @@ fun GlucoseLogScreen(viewModel: ShasthoViewModel, onNavigateBack: () -> Unit = {
                                 text = { Text(option) },
                                 onClick = {
                                     specimenSource = option
+                                    hasLocalEdits = true
                                     expandedSpecimenSource = false
                                 }
                             )
@@ -288,6 +301,7 @@ fun GlucoseLogScreen(viewModel: ShasthoViewModel, onNavigateBack: () -> Unit = {
                                     afterDinner = ad,
                                     specimenSource = specimenSource
                                 )
+                                hasLocalEdits = false
                                 android.widget.Toast.makeText(context, "Glucose reading(s) saved", android.widget.Toast.LENGTH_SHORT).show()
                             }
                         }

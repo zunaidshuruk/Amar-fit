@@ -9,7 +9,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -256,15 +255,19 @@ fun SettingsScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     val pUri = profile?.profilePictureUri
-                    if (!pUri.isNullOrEmpty()) {
-                        var decodedBitmap: androidx.compose.ui.graphics.ImageBitmap? = null
-                        if (!pUri.startsWith("http") && !pUri.startsWith("content://")) {
+                    val decodedBitmap = remember(pUri) {
+                        if (!pUri.isNullOrEmpty() && !pUri.startsWith("http") && !pUri.startsWith("content://")) {
                             try {
                                 val decodedBytes = android.util.Base64.decode(pUri, android.util.Base64.DEFAULT)
-                                decodedBitmap = android.graphics.BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.size)?.let { it.asImageBitmap() }
-                            } catch (e: Exception) { }
+                                android.graphics.BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.size)?.asImageBitmap()
+                            } catch (_: Exception) {
+                                null
+                            }
+                        } else {
+                            null
                         }
-
+                    }
+                    if (!pUri.isNullOrEmpty()) {
                         if (decodedBitmap != null) {
                             androidx.compose.foundation.Image(
                                 bitmap = decodedBitmap,

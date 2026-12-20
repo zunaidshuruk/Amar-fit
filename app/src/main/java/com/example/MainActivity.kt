@@ -255,47 +255,59 @@ class MainActivity : ComponentActivity() {
                           actions = {
                               Box(
                                   modifier = Modifier
-                                      .padding(end = 16.dp)
-                                      .size(36.dp)
+                                      .padding(end = 10.dp)
+                                      .size(48.dp)
                                       .clip(CircleShape)
-                                      .background(MaterialTheme.colorScheme.surfaceVariant)
-                                      .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                                      .shadow(2.dp, CircleShape)
                                       .clickable { navController.navigate("profile") },
                                   contentAlignment = Alignment.Center
                               ) {
-                                  if (!userProfile?.profilePictureUri.isNullOrEmpty()) {
-                                      var decodedBitmap: androidx.compose.ui.graphics.ImageBitmap? = null
-                                      if (!userProfile!!.profilePictureUri!!.startsWith("http") && !userProfile!!.profilePictureUri!!.startsWith("content://")) {
-                                          try {
-                                              val decodedBytes = android.util.Base64.decode(userProfile!!.profilePictureUri, android.util.Base64.DEFAULT)
-                                              decodedBitmap = android.graphics.BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.size)?.let { it.asImageBitmap() }
-                                          } catch (e: Exception) { }
+                                  Box(
+                                      modifier = Modifier
+                                          .size(36.dp)
+                                          .clip(CircleShape)
+                                          .background(MaterialTheme.colorScheme.surfaceVariant)
+                                          .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                                          .shadow(2.dp, CircleShape),
+                                      contentAlignment = Alignment.Center
+                                  ) {
+                                      val avatarUri = userProfile?.profilePictureUri
+                                      val decodedBitmap = remember(avatarUri) {
+                                          if (!avatarUri.isNullOrEmpty() && !avatarUri.startsWith("http") && !avatarUri.startsWith("content://")) {
+                                              try {
+                                                  val decodedBytes = android.util.Base64.decode(avatarUri, android.util.Base64.DEFAULT)
+                                                  android.graphics.BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.size)?.asImageBitmap()
+                                              } catch (_: Exception) {
+                                                  null
+                                              }
+                                          } else {
+                                              null
+                                          }
                                       }
-                                      
-                                      if (decodedBitmap != null) {
-                                          androidx.compose.foundation.Image(
-                                              bitmap = decodedBitmap,
-                                              contentDescription = "Profile Picture",
-                                              modifier = Modifier.fillMaxSize(),
-                                              contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                                          )
+                                      if (!avatarUri.isNullOrEmpty()) {
+                                          if (decodedBitmap != null) {
+                                              Image(
+                                                  bitmap = decodedBitmap,
+                                                  contentDescription = "Profile Picture",
+                                                  modifier = Modifier.fillMaxSize(),
+                                                  contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                              )
+                                          } else {
+                                              AsyncImage(
+                                                  model = avatarUri,
+                                                  contentDescription = "Profile Picture",
+                                                  modifier = Modifier.fillMaxSize(),
+                                                  contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                              )
+                                          }
                                       } else {
-                                          AsyncImage(
-                                              model = userProfile?.profilePictureUri,
-                                              contentDescription = "Profile Picture",
-                                              modifier = Modifier.fillMaxSize(),
-                                              contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                          val initial = userProfile?.name?.firstOrNull()?.toString() ?: "G"
+                                          Text(
+                                              text = initial,
+                                              fontWeight = FontWeight.Bold,
+                                              color = MaterialTheme.colorScheme.primary,
+                                              fontSize = 14.sp
                                           )
                                       }
-                                  } else {
-                                      val initial = userProfile?.name?.firstOrNull()?.toString() ?: "G"
-                                      Text(
-                                          text = initial,
-                                          fontWeight = FontWeight.Bold,
-                                          color = MaterialTheme.colorScheme.primary,
-                                          fontSize = 14.sp
-                                      )
                                   }
                               }
                           },
@@ -492,7 +504,7 @@ class MainActivity : ComponentActivity() {
                       )
                   }
                   composable("health_goals") { HealthGoalsScreen(viewModel = viewModel, onNavigateBack = { navController.popBackStack() }) }
-                  composable("friends") { FriendsScreen(viewModel = viewModel, onNavigateBack = { navController.popBackStack() }, onNavigateToLeaderboard = { navController.navigate("leaderboard") }, onNavigateToDm = { pairId, name -> navController.navigate("dm/$pairId/$name") }) }
+                  composable("friends") { FriendsScreen(viewModel = viewModel, onNavigateBack = { navController.popBackStack() }, onNavigateToLeaderboard = { navController.navigate("leaderboard") }, onNavigateToDm = { pairId, name -> navController.navigate(com.example.presentation.navigation.NavTabs.dmRoute(pairId, name)) }) }
                   composable(
                       route = "universal_assistant?starter={starter}&fresh={fresh}",
                       arguments = listOf(

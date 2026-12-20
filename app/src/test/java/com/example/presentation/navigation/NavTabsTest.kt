@@ -59,4 +59,18 @@ class NavTabsTest {
         assertEquals(listOf("nutrition", "fitness", "health"), NavTabs.moveDown(bar, "fitness"))
         assertEquals(bar, NavTabs.moveDown(bar, "health")) // last item
     }
+
+    @Test
+    fun testDmRouteEncodingAndAllowlist() {
+        val slashed = NavTabs.dmRoute("u1_u2", "Ali / Khan?x=1")
+        org.junit.Assert.assertTrue(NavTabs.isAllowedNotificationRoute(slashed))
+        org.junit.Assert.assertFalse(slashed.removePrefix("dm/u1_u2/").contains("/"))
+
+        val longName = "Amina " + "x/".repeat(50)
+        val encodedLong = NavTabs.dmRoute("pair_123", longName)
+        org.junit.Assert.assertTrue(NavTabs.isAllowedNotificationRoute(encodedLong))
+        org.junit.Assert.assertTrue(encodedLong.removePrefix("dm/pair_123/").length <= 80)
+        org.junit.Assert.assertFalse(encodedLong.endsWith("%"))
+        org.junit.Assert.assertFalse(Regex(".*%[0-9A-Fa-f]$").matches(encodedLong))
+    }
 }

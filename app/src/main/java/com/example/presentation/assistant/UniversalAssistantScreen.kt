@@ -726,8 +726,7 @@ fun UniversalAssistantScreen(
                                         )
                                     }
                                     IconButton(
-                                        onClick = { viewModel.removePendingFoodLogEntry(index) },
-                                        modifier = Modifier.size(28.dp)
+                                        onClick = { viewModel.removePendingFoodLogEntry(index) }
                                     ) {
                                         Icon(
                                             Icons.Default.Close,
@@ -1011,8 +1010,7 @@ private fun ChatHistoryTab(
                                     modifier = Modifier.weight(1f)
                                 )
                                 IconButton(
-                                    onClick = { onDeleteSession(session) },
-                                    modifier = Modifier.size(28.dp)
+                                    onClick = { onDeleteSession(session) }
                                 ) {
                                     Icon(
                                         Icons.Default.Delete,
@@ -1105,8 +1103,7 @@ private fun ChatHistoryTab(
                                     modifier = Modifier.weight(1f)
                                 )
                                 IconButton(
-                                    onClick = { onDeleteLegacyChat(chat) },
-                                    modifier = Modifier.size(28.dp)
+                                    onClick = { onDeleteLegacyChat(chat) }
                                 ) {
                                     Icon(
                                         Icons.Default.Delete,

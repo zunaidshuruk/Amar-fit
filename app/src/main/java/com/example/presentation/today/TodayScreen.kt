@@ -314,17 +314,22 @@ fun TodayScreen(viewModel: ShasthoViewModel, navController: NavController) {
         ) {
             IconButton(
                 onClick = { navController.navigate("edit_focus") },
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
-                    .testTag("today_edit_tiles_button")
+                modifier = Modifier.testTag("today_edit_tiles_button")
             ) {
-                Icon(
-                    imageVector = Icons.Default.Edit,
-                    contentDescription = "Edit tiles",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = "Edit tiles",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
 
@@ -984,7 +989,7 @@ private fun CalendarStripCard(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (selectedDate != today) {
                         TextButton(onClick = { onDateSelected(today) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
                             Text("Today", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
@@ -992,16 +997,10 @@ private fun CalendarStripCard(
                     }
                     // No filled circle behind these — at small sizes the two backgrounds
                     // touched/overlapped. Plain tinted chevrons read clearly on their own.
-                    IconButton(
-                        onClick = { weekAnchor = weekAnchor.minusDays(7) },
-                        modifier = Modifier.size(24.dp)
-                    ) {
+                    IconButton(onClick = { weekAnchor = weekAnchor.minusDays(7) }) {
                         Icon(Icons.Default.ChevronLeft, contentDescription = "Previous week", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                     }
-                    IconButton(
-                        onClick = { weekAnchor = weekAnchor.plusDays(7) },
-                        modifier = Modifier.size(24.dp)
-                    ) {
+                    IconButton(onClick = { weekAnchor = weekAnchor.plusDays(7) }) {
                         Icon(Icons.Default.ChevronRight, contentDescription = "Next week", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                     }
                 }
@@ -1112,9 +1111,7 @@ private fun FlippableHeroCard(
         val isStepsTile = tile.id == "large_steps"
         IconButton(
             onClick = { tile.onClick() },
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .size(32.dp)
+            modifier = Modifier.align(Alignment.TopEnd)
         ) {
             Icon(
                 imageVector = if (isStepsTile) Icons.Default.Add else Icons.Default.ChevronRight,

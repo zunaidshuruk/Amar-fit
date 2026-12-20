@@ -1,5 +1,6 @@
 package com.example.presentation.social
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import com.example.presentation.common.bottomSafePadding
 import androidx.compose.foundation.layout.*
@@ -17,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -279,6 +281,18 @@ fun ProfileAvatar(
     modifier: Modifier = Modifier
 ) {
     val initial = name.trim().take(1).uppercase().ifBlank { if (isCurrentUser) "U" else "F" }
+    val decodedBitmap = remember(photoUri) {
+        if (!photoUri.isNullOrBlank() && !photoUri.startsWith("http") && !photoUri.startsWith("content://")) {
+            try {
+                val decodedBytes = android.util.Base64.decode(photoUri, android.util.Base64.DEFAULT)
+                android.graphics.BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.size)?.asImageBitmap()
+            } catch (_: Exception) {
+                null
+            }
+        } else {
+            null
+        }
+    }
     Box(
         modifier = modifier
             .clip(CircleShape)
@@ -288,7 +302,14 @@ fun ProfileAvatar(
             ),
         contentAlignment = Alignment.Center
     ) {
-        if (!photoUri.isNullOrBlank()) {
+        if (decodedBitmap != null) {
+            Image(
+                bitmap = decodedBitmap,
+                contentDescription = "$name profile photo",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        } else if (!photoUri.isNullOrBlank() && (photoUri.startsWith("http") || photoUri.startsWith("content://"))) {
             AsyncImage(
                 model = photoUri,
                 contentDescription = "$name profile photo",

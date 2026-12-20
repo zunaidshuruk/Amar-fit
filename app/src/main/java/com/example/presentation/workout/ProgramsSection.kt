@@ -356,8 +356,7 @@ fun ProgramsSection(
                             ) {
                                 if (!day.isRestDay && day.plan != null) {
                                     IconButton(
-                                        onClick = { planToEditIndex = i },
-                                        modifier = Modifier.size(36.dp)
+                                        onClick = { planToEditIndex = i }
                                     ) {
                                         Icon(
                                             Icons.Default.Edit,
@@ -376,8 +375,7 @@ fun ProgramsSection(
                                             saveDays(selectedProgram, list)
                                         }
                                     },
-                                    enabled = i > 0,
-                                    modifier = Modifier.size(36.dp)
+                                    enabled = i > 0
                                 ) {
                                     Icon(
                                         Icons.Default.KeyboardArrowUp,
@@ -396,8 +394,7 @@ fun ProgramsSection(
                                             saveDays(selectedProgram, list)
                                         }
                                     },
-                                    enabled = i < days.lastIndex,
-                                    modifier = Modifier.size(36.dp)
+                                    enabled = i < days.lastIndex
                                 ) {
                                     Icon(
                                         Icons.Default.KeyboardArrowDown,
@@ -416,8 +413,7 @@ fun ProgramsSection(
                                             selectedProgram.nextDayIndex
                                         }
                                         saveDays(selectedProgram, list, nextIdx)
-                                    },
-                                    modifier = Modifier.size(36.dp)
+                                    }
                                 ) {
                                     Icon(
                                         Icons.Default.Delete,

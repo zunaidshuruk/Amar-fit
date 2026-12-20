@@ -15,7 +15,7 @@ class NumberFormatGuardTest {
 
     @Test
     fun everyPercentFormatCallPassesALocale() {
-        val literalFormat = Regex(""""(?:[^"\\\n$]|\\.)*%[0-9.,]*[dfs](?:[^"\\\n$]|\\.)*"\s*\.format\((?!\s*(?:java\.util\.)?Locale)""")
+        val literalFormat = Regex(""""(?:[^"\\\n$]+|\\.)*%[0-9.,]*[dfs](?:[^"\\\n$]+|\\.)*"\s*\.format\((?!\s*(?:java\.util\.)?Locale)""")
         val stringFormat = Regex("""String\.format\((?!\s*(?:java\.util\.)?Locale)""")
         val offenders = File(appDir(), "src/main/java").walkTopDown().filter { it.isFile && it.extension == "kt" }.flatMap { f ->
             val text = f.readText()

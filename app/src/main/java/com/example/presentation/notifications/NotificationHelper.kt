@@ -11,6 +11,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.notifications.Channels
+import com.example.presentation.navigation.NavTabs
 
 object NotificationHelper {
 
@@ -99,9 +100,10 @@ object NotificationHelper {
 
     fun showMessageNotification(context: Context, senderName: String, messageText: String, pairId: String) {
         if (!NotificationGate.isEnabled(context)) return
+        createNotificationChannel(context)
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("NAVIGATE_TO", "dm/$pairId/$senderName")
+            putExtra("NAVIGATE_TO", NavTabs.dmRoute(pairId, senderName))
         }
         val notifId = (pairId.hashCode() and 0x7FFFFFFF) + 1000
         val pendingIntent = PendingIntent.getActivity(
@@ -131,6 +133,7 @@ object NotificationHelper {
 
     fun showChallengeNotification(context: Context, title: String, messageText: String, notificationId: Int = 3001) {
         if (!NotificationGate.isEnabled(context)) return
+        createNotificationChannel(context)
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("NAVIGATE_TO", "friends")
