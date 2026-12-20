@@ -72,4 +72,20 @@ class SubscriptionRulesTest {
         assertFalse(SubscriptionRules.isVerifiedOwnerAdmin("zunaid.shuruk@gmail.com", false))
         assertFalse(SubscriptionRules.isVerifiedOwnerAdmin("other@example.com", true))
     }
+
+    @Test
+    fun playPurchasesDecideThePlanAndMaxBeatsPro() {
+        assertEquals(SubscriptionTier.BASIC, SubscriptionRules.tierFromPurchasedProducts(emptyList()))
+        assertEquals(SubscriptionTier.PRO, SubscriptionRules.tierFromPurchasedProducts(listOf("kardiq_pro_monthly")))
+        assertEquals(SubscriptionTier.MAX, SubscriptionRules.tierFromPurchasedProducts(listOf("kardiq_pro_monthly", "kardiq_max_monthly")))
+        assertEquals(SubscriptionTier.BASIC, SubscriptionRules.tierFromPurchasedProducts(listOf("something_else")))
+    }
+
+    @Test
+    fun adminGrantAndPlayPurchaseTakeTheBetterPlan() {
+        assertEquals(SubscriptionTier.MAX, SubscriptionRules.combineTiers(SubscriptionTier.MAX, SubscriptionTier.BASIC))
+        assertEquals(SubscriptionTier.MAX, SubscriptionRules.combineTiers(SubscriptionTier.BASIC, SubscriptionTier.MAX))
+        assertEquals(SubscriptionTier.PRO, SubscriptionRules.combineTiers(SubscriptionTier.PRO, SubscriptionTier.PRO))
+        assertEquals(SubscriptionTier.BASIC, SubscriptionRules.combineTiers(SubscriptionTier.BASIC, SubscriptionTier.BASIC))
+    }
 }

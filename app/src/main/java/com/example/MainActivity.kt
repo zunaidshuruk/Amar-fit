@@ -115,6 +115,12 @@ class MainActivity : ComponentActivity() {
   private val subscriptionViewModel: com.example.presentation.subscription.SubscriptionViewModel by viewModels()
   private var pendingNavigationRoute by mutableStateOf<String?>(null)
 
+  override fun onResume() {
+    super.onResume()
+    // ask Google Play which plan is active, so a purchase, renewal or cancellation applies by itself
+    subscriptionViewModel.refreshEntitlements()
+  }
+
   @OptIn(ExperimentalPermissionsApi::class, ExperimentalMaterial3Api::class)
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)

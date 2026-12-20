@@ -12,24 +12,43 @@ import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
-import com.google.firebase.auth.FirebaseAuth
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import com.android.billingclient.api.QueryPurchasesParams
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 
 /**
  * Wraps Google Play Billing for KardIQ Pro (kardiq_pro_monthly, BDT 150/mo) and
- * KardIQ Max (kardiq_max_monthly, BDT 250/mo). Never grants entitlements client-side
- * without server/admin verification of the purchase token.
+ * KardIQ Max (kardiq_max_monthly, BDT 250/mo).
+ *
+ * There is no server, so the plan comes straight from Google Play on the phone: every time the app
+ * starts or comes back to the front it asks Play which subscriptions this Google account owns
+ * (queryPurchasesAsync). Buying, renewing, cancelling and expiry therefore apply by themselves.
+ * Purchase tokens are never copied to Firestore.
  */
 class PlayBillingManager(
     context: Context,
-    private val scope: CoroutineScope,
     private val onStatusMessage: (String) -> Unit
 ) : PurchasesUpdatedListener {
+
+    private val prefs = context.applicationContext.getSharedPreferences("kardiq_billing", Context.MODE_PRIVATE)
+
+    /** Plan Google Play says this device's Google account owns. The last answer is remembered for a week so offline use keeps the plan. */
+    private val _ownedTier = MutableStateFlow(readCachedTier())
+    val ownedTier: StateFlow<SubscriptionTier> = _ownedTier.asStateFlow()
+
+    @Volatile private var connecting = false
+
+    private fun readCachedTier(): SubscriptionTier {
+        val at = prefs.getLong(KEY_TIER_AT, 0L)
+        if (System.currentTimeMillis() - at > CACHE_MAX_AGE_MS) return SubscriptionTier.BASIC
+        return SubscriptionTier.fromId(prefs.getString(KEY_TIER, null))
+    }
+
+    private fun storeTier(tier: SubscriptionTier) {
+        prefs.edit().putString(KEY_TIER, tier.id).putLong(KEY_TIER_AT, System.currentTimeMillis()).apply()
+        _ownedTier.value = tier
+    }
 
     private val _productDetails = MutableStateFlow<Map<String, ProductDetails>>(emptyMap())
     val productDetails: StateFlow<Map<String, ProductDetails>> = _productDetails.asStateFlow()
@@ -47,25 +66,51 @@ class PlayBillingManager(
     fun connect() {
         if (billingClient.isReady) {
             querySubscriptionProducts()
+            refreshEntitlements()
             return
         }
+        if (connecting) return
+        connecting = true
         try {
             billingClient.startConnection(object : BillingClientStateListener {
                 override fun onBillingSetupFinished(result: BillingResult) {
+                    connecting = false
                     if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                         _isConnected.value = true
                         querySubscriptionProducts()
+                        refreshEntitlements()
                     } else {
                         _isConnected.value = false
                     }
                 }
 
                 override fun onBillingServiceDisconnected() {
+                    connecting = false
                     _isConnected.value = false
                 }
             })
         } catch (_: Exception) {
+            connecting = false
             _isConnected.value = false
+        }
+    }
+
+    /** Asks Google Play which plan is active right now (call on app start and on resume). */
+    fun refresh() = connect()
+
+    private fun refreshEntitlements() {
+        if (!billingClient.isReady) return
+        val params = QueryPurchasesParams.newBuilder()
+            .setProductType(BillingClient.ProductType.SUBS)
+            .build()
+        billingClient.queryPurchasesAsync(params) { result, purchases ->
+            // on any error keep the last known plan instead of dropping a paying user to Basic
+            if (result.responseCode != BillingClient.BillingResponseCode.OK) return@queryPurchasesAsync
+            purchases.forEach { acknowledgeIfNeeded(it) }
+            storeTier(SubscriptionRules.tierFromPurchasedProducts(
+                purchases.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
+                    .flatMap { it.products }
+            ))
         }
     }
 
@@ -142,36 +187,21 @@ class PlayBillingManager(
     }
 
     private fun handlePurchase(purchase: Purchase) {
-        val uid = FirebaseAuth.getInstance().currentUser?.uid
-        val productId = purchase.products.firstOrNull().orEmpty()
         if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED) {
-            onStatusMessage("Purchase is pending confirmation from Google Play.")
+            onStatusMessage("Your purchase is pending in Google Play. The plan turns on as soon as Google confirms the payment.")
             return
         }
-        if (uid != null && productId.isNotBlank()) {
-            scope.launch(Dispatchers.IO) {
-                SubscriptionRepository.recordPendingPurchaseVerification(
-                    uid = uid,
-                    productId = productId,
-                    purchaseToken = purchase.purchaseToken,
-                    orderId = purchase.orderId.orEmpty()
-                )
-            }
-        }
-        if (!purchase.isAcknowledged) {
-            val ack = AcknowledgePurchaseParams.newBuilder()
-                .setPurchaseToken(purchase.purchaseToken)
-                .build()
-            billingClient.acknowledgePurchase(ack) { ackResult ->
-                if (ackResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                    onStatusMessage("Purchase submitted for verification. Your plan updates automatically once verified.")
-                } else {
-                    onStatusMessage("Purchase recorded. Verification is pending.")
-                }
-            }
-        } else {
-            onStatusMessage("Purchase submitted for verification.")
-        }
+        acknowledgeIfNeeded(purchase)
+        // Play is the source of truth: ask it again so the plan switches on right away
+        refreshEntitlements()
+        onStatusMessage("Thank you! Your plan is active.")
+    }
+
+    // Google refunds a subscription that is not acknowledged within 3 days
+    private fun acknowledgeIfNeeded(purchase: Purchase) {
+        if (purchase.purchaseState != Purchase.PurchaseState.PURCHASED || purchase.isAcknowledged) return
+        val ack = AcknowledgePurchaseParams.newBuilder().setPurchaseToken(purchase.purchaseToken).build()
+        billingClient.acknowledgePurchase(ack) { }
     }
 
     fun endConnection() {
@@ -179,5 +209,11 @@ class PlayBillingManager(
             billingClient.endConnection()
         } catch (_: Exception) {
         }
+    }
+
+    private companion object {
+        const val KEY_TIER = "owned_tier"
+        const val KEY_TIER_AT = "owned_tier_at"
+        const val CACHE_MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
     }
 }

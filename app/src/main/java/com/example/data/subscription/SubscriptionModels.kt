@@ -114,6 +114,15 @@ object SubscriptionRules {
         return tier
     }
 
+    /** The best plan among the product ids Google Play reports as purchased (Max beats Pro, nothing is Basic). */
+    fun tierFromPurchasedProducts(productIds: Collection<String>): SubscriptionTier =
+        SubscriptionTier.entries.filter { t -> t.playProductId != null && t.playProductId in productIds }
+            .maxByOrNull { it.ordinal } ?: SubscriptionTier.BASIC
+
+    /** Plan the app uses: the better of what an admin granted and what Google Play says the user owns. */
+    fun combineTiers(adminGranted: SubscriptionTier, playOwned: SubscriptionTier): SubscriptionTier =
+        if (playOwned.ordinal > adminGranted.ordinal) playOwned else adminGranted
+
     fun remainingAiCredits(tier: SubscriptionTier, creditsUsed: Int): Int? {
         val cap = tier.monthlyAiCredits ?: return null
         return (cap - creditsUsed.coerceAtLeast(0)).coerceAtLeast(0)

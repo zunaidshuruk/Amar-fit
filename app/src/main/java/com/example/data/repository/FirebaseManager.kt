@@ -93,6 +93,9 @@ object FirebaseManager {
 
                 deleteSocialData(db, uid)
 
+                // plan record, monthly AI credit counters, old purchase records and AI-response reports of this account
+                com.example.data.subscription.SubscriptionRepository.deleteAllForUser(uid)
+
                 db.collection("users").document(uid).delete().await()
                 user.delete().await()
                 DeleteAccountResult.Success

@@ -131,7 +131,7 @@ Each of these providers has its own privacy practices governing how they handle 
 
 ### 1.7 Subscriptions, Ads, and AI Reports
 - KardIQ offers three plans: Basic (free, includes banner ads and 15 AI credits/month), Pro (BDT 150/month, ad-free with 150 AI credits/month and Deep Health Review), and Max (BDT 250/month, ad-free with unlimited AI credits and Offline AI).
-- Paid subscriptions are processed through Google Play Billing; KardIQ does not receive or store your card details. We store your plan tier, status, expiry date, monthly AI credit count, and any Google Play verification record needed to manage access.
+- Paid subscriptions are processed through Google Play Billing; KardIQ does not receive or store your card details. Your paid plan is read from Google Play on your phone and is not copied to our servers. We store only your monthly AI credit count and, if we grant you a plan by hand, that plan record (tier, status, expiry date).
 - Banner ads on the free Basic plan are served by Google AdMob. We never send your health, medical, cycle, or message data to advertisers.
 - If you report an AI response, we save the reason, optional note, and a short excerpt of that response so our team can review it.
 
