@@ -297,18 +297,12 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Google Play Billing purchase tokens awaiting server/admin verification.
+    // Old purchase records (the app no longer writes new ones: Google Play on the phone decides the plan).
+    // Kept readable/deletable by their owner so account deletion can remove any that exist.
     match /purchase_verifications/{docId} {
-      allow read: if (request.auth != null && resource.data.uid == request.auth.uid) || isAdmin();
-      allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['uid', 'email', 'productId', 'purchaseToken', 'orderId', 'status', 'createdAt'])
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.productId in ['kardiq_pro_monthly', 'kardiq_max_monthly']
-        && request.resource.data.status == 'pending'
-        && request.resource.data.purchaseToken is string
-        && request.resource.data.purchaseToken.size() <= 512;
+      allow read, delete: if (request.auth != null && resource.data.uid == request.auth.uid) || isAdmin();
+      allow create: if false;
       allow update: if isAdmin();
-      allow delete: if false;
     }
 
     // User-submitted reports for offensive/inaccurate AI responses (Play AI policy).

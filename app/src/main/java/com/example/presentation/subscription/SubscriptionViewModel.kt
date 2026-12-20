@@ -40,7 +40,6 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
 
     val billingManager = PlayBillingManager(
         context = application,
-        scope = viewModelScope,
         onStatusMessage = { msg ->
             _uiState.value = _uiState.value.copy(billingMessage = msg)
         }
@@ -48,9 +47,28 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
 
     private var authListener: FirebaseAuth.AuthStateListener? = null
     private var subJob: Job? = null
+    private var billingJob: Job? = null
     private var usageJob: Job? = null
 
+    private fun applyTier() {
+        val s = _uiState.value
+        val tier = SubscriptionRules.combineTiers(
+            SubscriptionRules.effectiveTier(s.subscription),
+            billingManager.ownedTier.value
+        )
+        _uiState.value = s.copy(
+            effectiveTier = tier,
+            creditsRemaining = SubscriptionRules.remainingAiCredits(tier, s.creditsUsed)
+        )
+    }
+
+    /** Re-asks Google Play for the active plan; MainActivity calls this whenever the app comes to the front. */
+    fun refreshEntitlements() = billingManager.refresh()
+
     init {
+        billingJob = viewModelScope.launch {
+            billingManager.ownedTier.collect { applyTier() }
+        }
         billingManager.connect()
         val auth = FirebaseAuth.getInstance()
         val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
@@ -77,13 +95,8 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
             SubscriptionRepository.observeSubscription(uid)
                 .catch { emit(null) }
                 .collect { sub ->
-                    val tier = SubscriptionRules.effectiveTier(sub)
-                    val used = _uiState.value.creditsUsed
-                    _uiState.value = _uiState.value.copy(
-                        subscription = sub,
-                        effectiveTier = tier,
-                        creditsRemaining = SubscriptionRules.remainingAiCredits(tier, used)
-                    )
+                    _uiState.value = _uiState.value.copy(subscription = sub)
+                    applyTier()
                 }
         }
         usageJob = viewModelScope.launch {

@@ -3057,6 +3057,10 @@ class ShasthoViewModel(application: Application) : AndroidViewModel(application)
                             }
                         }
                     }
+                    AssistantRoute.ON_DEVICE_FOOD_LOG -> {
+                        _universalAssistantStatus.value = "Reading your meal on this phone..."
+                        handleOfflineFoodLog(message, currentSessionId, sessionToSave)
+                    }
                     AssistantRoute.CLOUD -> {
                         executeCloudAssistant(message, currentSessionId, sessionToSave, sessionHistoryForCall, profile, metrics, foodLogs, null, dossierCompact, dossierFull, deep)
                     }
@@ -3146,6 +3150,77 @@ class ShasthoViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private val friendlyOfflineText = "I can't reach the cloud AI because you appear to be offline. Simple questions can be answered on this phone: choose Auto or On this phone only in Settings > Offline AI (beta)."
+
+    /**
+     * Food logging on the phone model (AP-7): the model writes a JSON list, OfflineFoodLog checks every number, and the items go
+     * to the same review card the cloud assistant uses. Nothing is saved until the person confirms.
+     */
+    private suspend fun handleOfflineFoodLog(
+        message: String,
+        currentSessionId: String,
+        sessionToSave: com.example.data.local.AssistantChatSession
+    ) {
+        val llm = OnDeviceLlm.shared(getApplication())
+        val loadResult = llm.ensureLoaded()
+        var items: List<com.example.util.ai.OfflineFoodLog.Item> = emptyList()
+        var failure: String? = null
+        if (!loadResult.ok) {
+            failure = "Could not load the offline AI model (${loadResult.error ?: "error"}). Check Settings > Offline AI (beta)."
+        } else {
+            try {
+                var text = ""
+                llm.generate(
+                    prompt = com.example.util.ai.OfflineFoodLog.prepare(message.take(com.example.util.ai.OfflineFoodLog.MAX_MESSAGE_LENGTH)),
+                    systemInstruction = com.example.util.ai.OfflineFoodLog.SYSTEM_PROMPT,
+                    maxOutputTokens = 700,
+                    temperature = 0.2
+                ).collect { chunk -> text += chunk }
+                items = com.example.util.ai.OfflineFoodLog.parse(text, message, java.time.LocalTime.now().hour)
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                android.util.Log.e("ShasthoViewModel", "Offline food log failed", e)
+            }
+        }
+        if (items.isEmpty()) {
+            val reply = failure ?: com.example.util.ai.OfflineFoodLog.COULD_NOT_READ
+            _activeAssistantMessages.value = _activeAssistantMessages.value + ChatMessage(reply, false)
+            repository.saveAssistantChatMessage(currentSessionId, reply, false)
+            repository.saveAssistantSession(
+                sessionToSave.copy(
+                    preview = reply.take(70),
+                    messageCount = sessionToSave.messageCount + 1,
+                    updatedAt = System.currentTimeMillis()
+                )
+            )
+            return
+        }
+        val summary = com.example.util.ai.OfflineFoodLog.summary(items)
+        _activeAssistantMessages.value = _activeAssistantMessages.value + ChatMessage(summary, false)
+        repository.saveAssistantChatMessage(currentSessionId, summary, false)
+        val firstName = items.first().name
+        repository.saveAssistantSession(
+            sessionToSave.copy(
+                preview = if (items.size > 1) "Logged: $firstName +${items.size - 1} more" else "Logged: $firstName",
+                messageCount = sessionToSave.messageCount + 1,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+        _pendingFoodLogEntries.value = items.map {
+            PendingFoodLogEntry(
+                name = it.name,
+                category = "Meal",
+                calories = it.calories,
+                description = "Estimated on this phone",
+                mealType = it.mealType,
+                carbsG = it.carbsG,
+                proteinG = it.proteinG,
+                fatG = it.fatG,
+                sodiumMg = 0f,
+                sugarG = 0f,
+                fiberG = 0f
+            )
+        }
+    }
 
     private suspend fun executeCloudAssistant(
         message: String,

@@ -72,6 +72,11 @@ fun UniversalAssistantScreen(
     var upgradeDialogMessage by remember { mutableStateOf<String?>(null) }
 
     fun sendWithCreditCheck(prompt: String, requiresDeepReview: Boolean = false) {
+        // a message about chest pain, breathing trouble or self-harm must always get through: no upgrade dialog, no credit used
+        if (AssistantRouter.isEmergency(prompt)) {
+            viewModel.sendUniversalAssistantMessage(prompt)
+            return
+        }
         val currentSub = subState
         if (currentSub != null) {
             if (requiresDeepReview && !com.example.data.subscription.SubscriptionRules.canUseDeepReview(currentSub.effectiveTier)) {

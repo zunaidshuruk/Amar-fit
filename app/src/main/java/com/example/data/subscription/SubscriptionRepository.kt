@@ -97,28 +97,6 @@ object SubscriptionRepository {
             }.await()
         }
 
-    suspend fun recordPendingPurchaseVerification(
-        uid: String,
-        productId: String,
-        purchaseToken: String,
-        orderId: String
-    ): Result<Unit> = runCatching {
-        val now = System.currentTimeMillis()
-        val docId = "${uid}_$now"
-        val user = auth.currentUser
-        db.collection(COL_PURCHASE_VERIFICATIONS).document(docId).set(
-            mapOf(
-                "uid" to uid,
-                "email" to (user?.email ?: ""),
-                "productId" to productId,
-                "purchaseToken" to purchaseToken.take(512),
-                "orderId" to orderId.take(128),
-                "status" to "pending",
-                "createdAt" to now
-            )
-        ).await()
-    }
-
     suspend fun submitAiReport(
         reason: String,
         note: String,
@@ -139,6 +117,16 @@ object SubscriptionRepository {
                 "createdAt" to now
             )
         ).await()
+    }
+
+    /**
+     * Account deletion keeps the plan record, the monthly AI credit counters and the AI-response reports
+     * (disclosed in the privacy policy). It only removes old purchase-token records, which the app no longer writes.
+     */
+    suspend fun deletePurchaseRecordsForUser(uid: String) {
+        require(uid.isNotBlank())
+        val purchases = db.collection(COL_PURCHASE_VERIFICATIONS).whereEqualTo("uid", uid).get().await()
+        for (doc in purchases.documents) doc.reference.delete().await()
     }
 
     // --- Admin operations (enforced by firestore.rules isAdmin()) ---

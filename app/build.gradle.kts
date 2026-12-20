@@ -9,6 +9,8 @@ plugins {
   alias(libs.plugins.secrets)
   alias(libs.plugins.google.services)
 }
+val enableSelfUpdateProperty: Boolean? = (project.findProperty("enableSelfUpdate") as? String)?.toBoolean()
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -16,11 +18,9 @@ android {
     applicationId = "com.aistudio.amarfit.app"
     minSdk = 26
     targetSdk = 36
-    versionCode = 38
-    versionName = "3.6.0"
+    versionCode = 39
+    versionName = "3.7.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    val enableSelfUpdate = (project.findProperty("enableSelfUpdate") as? String)?.toBoolean() ?: false
-    buildConfigField("boolean", "ENABLE_SELF_UPDATE", enableSelfUpdate.toString())
     val admobAppId = System.getenv("ADMOB_APP_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544~3347511713"
     val admobBannerUnitId = System.getenv("ADMOB_BANNER_UNIT_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/6300978111"
     manifestPlaceholders["admobAppId"] = admobAppId
@@ -52,9 +52,13 @@ android {
     getByName("debug") {
       signingConfig = signingConfigs.getByName("debug")
       applicationIdSuffix = ".debug"
+      // the GitHub-release APK is this debug build: it keeps the in-app updater (permission is in src/debug/AndroidManifest.xml)
+      buildConfigField("boolean", "ENABLE_SELF_UPDATE", (enableSelfUpdateProperty ?: true).toString())
     }
     release {
       isCrunchPngs = false
+      // Play builds never carry the updater (no REQUEST_INSTALL_PACKAGES); pass -PenableSelfUpdate=true to force it
+      buildConfigField("boolean", "ENABLE_SELF_UPDATE", (enableSelfUpdateProperty ?: false).toString())
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -162,6 +166,7 @@ dependencies {
   implementation(libs.zxing.core)
   implementation(libs.billing.ktx)
   implementation(libs.play.services.ads)
+  implementation(libs.ump)
   implementation("com.google.ai.edge.litertlm:litertlm-android:0.17.1")
   // implementation(libs.play.services.location)
   implementation(libs.retrofit)

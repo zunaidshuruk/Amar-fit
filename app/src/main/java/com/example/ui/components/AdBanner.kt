@@ -14,6 +14,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.BuildConfig
+import com.example.data.subscription.AdConsentManager
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
@@ -40,7 +43,9 @@ fun AdBanner(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val adView = remember(context) {
+    val canRequestAds by AdConsentManager.canRequestAds.collectAsState()
+    val adView = remember(context, canRequestAds) {
+        if (!canRequestAds) return@remember null
         try {
             MobileAds.initialize(context)
             AdView(context).apply {

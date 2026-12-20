@@ -10,33 +10,35 @@ object KnowledgeRetriever {
     private val STOP_WORDS = setOf(
         "the", "a", "an", "to", "for", "of", "and", "or", "is", "are",
         "what", "should", "i", "my", "me", "do", "does", "how", "can",
-        "in", "on", "with", "better", "best", "good"
-    )
+        "in", "on", "with", "better", "best", "good",
+        "আমি", "আমার", "কি", "কী", "কেন", "কিভাবে", "কীভাবে", "করব", "করবো", "করি", "করা", "হবে", "আছে", "এর", "ও", "আর",
+        "এবং", "জন্য", "থেকে", "না", "এটা", "ভালো"
+    ).map { BanglaText.fold(it) }.toSet()
 
     private val SYNONYM_GROUPS = mapOf(
-        "sleep" to setOf("sleep", "slept", "insomnia", "sleepless", "bedtime", "night", "nap", "melatonin", "magnesium", "relax", "rest", "ঘুম"),
-        "drink" to setOf("drink", "tea", "tonic", "juice", "latte", "shot", "elixir", "coffee", "milk", "water", "shake", "smoothie", "পানীয়", "চা"),
-        "sugar" to setOf("sugar", "glucose", "insulin", "diabetes", "diabetic", "carb", "carbs", "postprandial", "spike", "চিনি", "সুগার"),
-        "weight" to setOf("weight", "fat", "visceral", "belly", "obesity", "lose", "slim", "ওজন"),
-        "heart" to setOf("heart", "artery", "arterial", "cardio", "cardiovascular", "cholesterol", "pressure", "bp", "হার্ট"),
-        "gut" to setOf("gut", "digestion", "bloating", "constipation", "fiber", "fibre", "leaky"),
-        "fasting" to setOf("fast", "fasting", "intermittent", "omad", "autophagy", "রোজা", "উপবাস"),
-        "energy" to setOf("energy", "tired", "fatigue", "alert", "alertness", "caffeine", "coffee"),
-        "stress" to setOf("stress", "anxiety", "anxious", "vagus", "breathing", "calm"),
-        "exercise" to setOf("exercise", "workout", "hiit", "walk", "walking", "yoga", "sprint", "zone"),
-        "hormone" to setOf("hormone", "hormonal", "testosterone", "sexual")
-    )
+        "sleep" to setOf("sleep", "slept", "insomnia", "sleepless", "bedtime", "night", "nap", "melatonin", "magnesium", "relax", "rest", "ঘুম", "অনিদ্রা"),
+        "drink" to setOf("drink", "tea", "tonic", "juice", "latte", "shot", "elixir", "coffee", "milk", "water", "shake", "smoothie", "পানীয়", "চা", "শরবত", "জুস"),
+        "sugar" to setOf("sugar", "glucose", "insulin", "diabetes", "diabetic", "carb", "carbs", "postprandial", "spike", "চিনি", "সুগার", "ডায়াবেটিস", "শর্করা", "গ্লুকোজ"),
+        "weight" to setOf("weight", "fat", "visceral", "belly", "obesity", "lose", "slim", "ওজন", "মোটা", "মেদ", "ভুঁড়ি"),
+        "heart" to setOf("heart", "artery", "arterial", "cardio", "cardiovascular", "cholesterol", "pressure", "bp", "হার্ট", "কোলেস্টেরল", "রক্তচাপ", "প্রেসার"),
+        "gut" to setOf("gut", "digestion", "bloating", "constipation", "fiber", "fibre", "leaky", "হজম", "গ্যাস", "কোষ্ঠকাঠিন্য", "পেট"),
+        "fasting" to setOf("fast", "fasting", "intermittent", "omad", "autophagy", "রোজা", "উপবাস", "সিয়াম"),
+        "energy" to setOf("energy", "tired", "fatigue", "alert", "alertness", "caffeine", "coffee", "ক্লান্ত", "ক্লান্তি", "দুর্বল", "শক্তি"),
+        "stress" to setOf("stress", "anxiety", "anxious", "vagus", "breathing", "calm", "স্ট্রেস", "দুশ্চিন্তা", "টেনশন", "মানসিক"),
+        "exercise" to setOf("exercise", "workout", "hiit", "walk", "walking", "yoga", "sprint", "zone", "ব্যায়াম", "হাঁটা", "যোগব্যায়াম"),
+        "hormone" to setOf("hormone", "hormonal", "testosterone", "sexual", "হরমোন")
+    ).mapValues { (_, words) -> words.map { BanglaText.fold(it) }.toSet() }
 
     fun search(query: String, topics: List<CoachTopic>, max: Int = 4): List<KnowledgeHit> {
-        val lowerQuery = query.lowercase()
-        val words = Regex("""[\p{L}\p{N}]+""").findAll(lowerQuery).map { it.value }.filter { it !in STOP_WORDS }.toList()
+        val lowerQuery = BanglaText.fold(query)
+        val words = BanglaText.WORD.findAll(lowerQuery).map { it.value }.filter { it !in STOP_WORDS }.toList()
         if (words.isEmpty()) return emptyList()
 
         val wordGroupMap = mutableMapOf<String, Set<String>>()
         for (w in words) {
             var group = setOf(w)
             for ((_, synonyms) in SYNONYM_GROUPS) {
-                if (w in synonyms) {
+                if (synonyms.any { it == w || (it.length >= 3 && BanglaText.hasBangla(it) && w.startsWith(it)) }) {
                     group = group + synonyms
                 }
             }
@@ -46,9 +48,9 @@ object KnowledgeRetriever {
         val hits = mutableListOf<KnowledgeHit>()
 
         for (topic in topics) {
-            val condLower = topic.condition.lowercase()
-            val habitLower = topic.habit.lowercase()
-            val benLower = topic.benefits.lowercase()
+            val condLower = BanglaText.fold(topic.condition)
+            val habitLower = BanglaText.fold(topic.habit)
+            val benLower = BanglaText.fold(topic.benefits)
 
             var totalScore = 0
 
@@ -92,7 +94,7 @@ object KnowledgeRetriever {
 
     private fun isWordOrPrefixMatch(term: String, text: String): Boolean {
         if (term.isBlank() || text.isBlank()) return false
-        val textWords = Regex("""[\p{L}\p{N}]+""").findAll(text).map { it.value }
+        val textWords = BanglaText.WORD.findAll(text).map { it.value }
         return textWords.any { textWord -> textWord == term || textWord.startsWith(term) }
     }
 

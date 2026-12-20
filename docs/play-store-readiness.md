@@ -21,7 +21,7 @@ This document separates **what is now implemented in the repository** from **man
   - **Basic (Free)**: 15 AI credits/month, banner ads (`AdBanner` using Google Mobile Ads SDK), Deep Health Review and Offline AI locked.
   - **Pro (BDT 150/month, product ID `kardiq_pro_monthly`)**: ad-free, 150 AI credits/month, Deep Health Review unlocked, Offline AI locked.
   - **Max (BDT 250/month, product ID `kardiq_max_monthly`)**: ad-free, unlimited AI credits, Deep Health Review & Offline AI unlocked.
-  - Real **Google Play Billing v7** integration (`PlayBillingManager`) with pending server/admin verification (never grants paid tiers client-side without verification).
+  - Real **Google Play Billing v7** integration (`PlayBillingManager`) the plan is read from Google Play on the phone (`queryPurchasesAsync`) on every start/resume, so purchase, renewal and cancellation apply automatically; purchase tokens are not stored in Firestore.
   - **Admin Panel** (`AdminSubscriptionsScreen`, visible only to verified owner `zunaid.shuruk@gmail.com` or UIDs listed in Firestore `admins/{uid}`): search/filter users, KPI/MRR summary, edit tier/status/expiry/note, reset monthly AI credits, and review/resolve `ai_reports`.
   - Zero-trust rules added to `firestore.rules` for `admins`, `subscriptions`, `ai_usage`, `purchase_verifications`, and `ai_reports`.
 - **Static Privacy Policy & Account Deletion web pages**:
@@ -39,7 +39,7 @@ This document separates **what is now implemented in the repository** from **man
    - Limit each key to only the required APIs and set daily quotas/budget alerts.
 3. **Enable Firebase App Check** (Play Integrity provider) in monitor mode, then enforce after launch.
 4. **Automated Play Billing verification (recommended before scaling)**:
-   - Currently purchase tokens are saved to `purchase_verifications` for verification. For instant automatic upgrades in production, add a Cloud Function / Cloud Run webhook verifying the Play purchase token via the Google Play Developer API and writing `subscriptions/{uid}` using the Admin SDK.
+   - The plan comes from Google Play on the device (not server-verified, so a rooted phone could fake it). For tamper-proof upgrades in production, add a Cloud Function / Cloud Run webhook verifying the Play purchase token via the Google Play Developer API and writing `subscriptions/{uid}` using the Admin SDK.
 
 ### B. Host Public Legal & Deletion URLs
 1. In GitHub repo: **Settings > Pages > Deploy from a branch > `main` > `/docs`**.

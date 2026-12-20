@@ -115,12 +115,21 @@ class MainActivity : ComponentActivity() {
   private val subscriptionViewModel: com.example.presentation.subscription.SubscriptionViewModel by viewModels()
   private var pendingNavigationRoute by mutableStateOf<String?>(null)
 
+  override fun onResume() {
+    super.onResume()
+    // ask Google Play which plan is active, so a purchase, renewal or cancellation applies by itself
+    subscriptionViewModel.refreshEntitlements()
+  }
+
   @OptIn(ExperimentalPermissionsApi::class, ExperimentalMaterial3Api::class)
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     pendingNavigationRoute = intent.getStringExtra("NAVIGATE_TO")?.takeIf { NavTabs.isAllowedNotificationRoute(it) }
     
     NotificationHelper.createNotificationChannel(this)
+
+    // ads consent (Google's consent form where one is required); ads load only after this allows them
+    com.example.data.subscription.AdConsentManager.gather(this)
 
     // downloaded update APKs (about 105 MB each) are deleted as soon as that update is installed (also done right after an update by BootReceiver)
     if (BuildConfig.ENABLE_SELF_UPDATE) {

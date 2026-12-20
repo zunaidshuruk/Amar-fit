@@ -93,6 +93,9 @@ object FirebaseManager {
 
                 deleteSocialData(db, uid)
 
+                // old purchase-token records only; the plan record, AI credit counters and AI-response reports are kept on purpose
+                com.example.data.subscription.SubscriptionRepository.deletePurchaseRecordsForUser(uid)
+
                 db.collection("users").document(uid).delete().await()
                 user.delete().await()
                 DeleteAccountResult.Success

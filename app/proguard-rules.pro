@@ -16,6 +16,10 @@
 -keep class com.example.data.repository.FirebaseManager$FriendStatsInfo { *; }
 -keep class com.example.data.remote.** { *; }
 
+# NotificationPrefsCodec reads these through Moshi's reflective Kotlin adapter: names and Kotlin metadata must survive R8
+-keep class com.example.data.notifications.** { *; }
+-keep class kotlin.Metadata { *; }
+
 # Moshi & Kotlin codegen adapters
 -keepclasseswithmembers class * {
     @com.squareup.moshi.* <fields>;

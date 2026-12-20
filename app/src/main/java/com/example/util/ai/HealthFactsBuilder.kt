@@ -24,37 +24,37 @@ enum class HealthTopic(val label: String) {
 object HealthFactsBuilder {
 
     fun detectTopics(message: String): Set<HealthTopic> {
-        val lower = message.lowercase()
+        val lower = BanglaText.fold(message)
         val detected = mutableSetOf<HealthTopic>()
 
-        if (containsAny(lower, "sleep", "slept", "insomnia", "bedtime", "ঘুম")) detected.add(HealthTopic.SLEEP)
-        if (containsAny(lower, "step", "walked", "distance")) detected.add(HealthTopic.STEPS)
-        if (containsAny(lower, "weight", "weigh", "bmi", "ওজন")) detected.add(HealthTopic.WEIGHT)
-        if (containsAny(lower, "glucose", "blood sugar", "sugar level", "sugar reading", "সুগার")) detected.add(HealthTopic.GLUCOSE)
-        if (containsAny(lower, "blood pressure", " bp", "systolic", "diastolic", "প্রেসার")) detected.add(HealthTopic.BLOOD_PRESSURE)
-        if (containsAny(lower, "heart rate", "resting heart", "pulse", "hrv", "spo2", "oxygen")) detected.add(HealthTopic.HEART)
-        if (containsAny(lower, "water intake", "how much water", "hydrat")) detected.add(HealthTopic.WATER)
-        if (containsAny(lower, "calorie", "kcal", "carbs", "protein", "macro", "ক্যালরি")) detected.add(HealthTopic.CALORIES)
-        if (containsAny(lower, "exercise", "workout", "active minutes")) detected.add(HealthTopic.ACTIVITY)
-        if (containsAny(lower, "meditat", "mindful")) detected.add(HealthTopic.MINDFULNESS)
+        if (containsAny(lower, "sleep", "slept", "insomnia", "bedtime", "ঘুম", "ঘুমা", "ঘুমি")) detected.add(HealthTopic.SLEEP)
+        if (containsAny(lower, "step", "walked", "distance", "হাঁটা", "হেঁটেছি", "হাঁটলাম", "স্টেপ", "পদক্ষেপ")) detected.add(HealthTopic.STEPS)
+        if (containsAny(lower, "weight", "weigh", "bmi", "ওজন", "বিএমআই")) detected.add(HealthTopic.WEIGHT)
+        if (containsAny(lower, "glucose", "blood sugar", "sugar level", "sugar reading", "সুগার", "গ্লুকোজ", "রক্তে শর্করা")) detected.add(HealthTopic.GLUCOSE)
+        if (containsAny(lower, "blood pressure", " bp", "systolic", "diastolic", "প্রেসার", "রক্তচাপ")) detected.add(HealthTopic.BLOOD_PRESSURE)
+        if (containsAny(lower, "heart rate", "resting heart", "pulse", "hrv", "spo2", "oxygen", "হার্ট রেট", "হৃদস্পন্দন", "পালস", "নাড়ির স্পন্দন")) detected.add(HealthTopic.HEART)
+        if (containsAny(lower, "water intake", "how much water", "hydrat", "পানি পান", "পানি খেয়েছি", "কত পানি", "কতটুকু পানি")) detected.add(HealthTopic.WATER)
+        if (containsAny(lower, "calorie", "kcal", "carbs", "protein", "macro", "ক্যালরি", "প্রোটিন", "কার্ব")) detected.add(HealthTopic.CALORIES)
+        if (containsAny(lower, "exercise", "workout", "active minutes", "ব্যায়াম", "ওয়ার্কআউট", "এক্সারসাইজ")) detected.add(HealthTopic.ACTIVITY)
+        if (containsAny(lower, "meditat", "mindful", "মেডিটেশন", "ধ্যান")) detected.add(HealthTopic.MINDFULNESS)
 
         return detected.take(3).toSet()
     }
 
     private fun containsAny(text: String, vararg keywords: String): Boolean {
-        return keywords.any { text.contains(it) }
+        return BanglaText.containsAny(text, keywords.asList())
     }
 
     fun isPersonalDataQuestion(message: String): Boolean {
         val topics = detectTopics(message)
         if (topics.isEmpty()) return false
-        val lower = message.lowercase()
+        val lower = BanglaText.fold(message)
         val triggers = listOf(
             "my ", "did i", "have i", "how much did i", "how many", "how was", "how did i",
             "today", "yesterday", "last night", "this week", "last week", "this month", "last month",
-            "average", "lately", "recently", "আমার", "আজ", "গত"
+            "average", "lately", "recently", "আমার", "আজ", "গত", "কাল", "এই সপ্তাহ", "এই মাস", "কত", "গড়", "সম্প্রতি", "আমি"
         )
-        return triggers.any { lower.contains(it) }
+        return BanglaText.containsAny(lower, triggers)
     }
 
     fun build(
