@@ -100,6 +100,33 @@ fun MusicControlsCard(
                     )
                 }
             } else {
+                var showNotifDisclosure by remember { mutableStateOf(false) }
+                if (showNotifDisclosure) {
+                    AlertDialog(
+                        onDismissRequest = { showNotifDisclosure = false },
+                        title = { Text("Workout Music Access") },
+                        text = {
+                            Text(
+                                "KardIQ requests Notification Access only so Android allows reading the active media session (song title, artist, and play/pause controls) during workouts. KardIQ does not read, store, or share your notifications or messages."
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    showNotifDisclosure = false
+                                    MusicNotificationManager.openNotificationAccessSettings(context)
+                                }
+                            ) {
+                                Text("Continue")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showNotifDisclosure = false }) {
+                                Text("Cancel")
+                            }
+                        }
+                    )
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
@@ -112,7 +139,7 @@ fun MusicControlsCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     TextButton(
-                        onClick = { MusicNotificationManager.openNotificationAccessSettings(context) },
+                        onClick = { showNotifDisclosure = true },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                     ) {
                         Text("Grant", fontSize = 12.sp, fontWeight = FontWeight.Bold)

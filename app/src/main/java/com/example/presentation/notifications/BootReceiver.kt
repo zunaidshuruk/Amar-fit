@@ -20,7 +20,7 @@ class BootReceiver : BroadcastReceiver() {
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
                         // right after an update is installed its downloaded APK is no longer needed: free the storage at once
-                        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+                        if (com.example.BuildConfig.ENABLE_SELF_UPDATE && intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
                             com.example.data.repository.UpdateChecker.cleanUpOldApks(appContext, com.example.BuildConfig.VERSION_CODE)
                         }
                         ReminderScheduler.rescheduleFromDatabase(appContext)

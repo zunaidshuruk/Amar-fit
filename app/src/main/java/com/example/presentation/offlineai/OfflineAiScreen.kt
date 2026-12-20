@@ -33,8 +33,12 @@ import com.example.util.ai.AiEngineSetting
 @Composable
 fun OfflineAiScreen(
     onNavigateBack: () -> Unit,
-    viewModel: OfflineAiViewModel = viewModel()
+    viewModel: OfflineAiViewModel = viewModel(),
+    subscriptionViewModel: com.example.presentation.subscription.SubscriptionViewModel? = null,
+    onNavigateToSubscription: () -> Unit = {}
 ) {
+    val subState = subscriptionViewModel?.uiState?.collectAsState()?.value
+    val isMaxUnlocked = subState == null || com.example.data.subscription.SubscriptionRules.canUseOfflineAi(subState.effectiveTier)
     val modelState by viewModel.modelFileState.collectAsState()
     val downloadState by viewModel.downloadState.collectAsState()
     val loadState by viewModel.loadState.collectAsState()
@@ -108,6 +112,37 @@ fun OfflineAiScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            if (!isMaxUnlocked) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(24.dp))
+                        .padding(20.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = "Offline AI is part of KardIQ Max",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = "Upgrade to Max (BDT 250/month) to download and run on-device AI models privately without using internet or AI credits, plus get unlimited cloud AI and an ad-free experience.",
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(
+                            onClick = onNavigateToSubscription,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text("View Max Plan · BDT 250/month", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                return@Column
+            }
             // (a) Note Card
             Card(
                 modifier = Modifier.fillMaxWidth(),

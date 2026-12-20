@@ -64,8 +64,56 @@ fun UniversalAssistantScreen(
     viewModel: ShasthoViewModel,
     onNavigateBack: () -> Unit = {},
     starter: String? = null,
-    fresh: Boolean = false
+    fresh: Boolean = false,
+    subscriptionViewModel: com.example.presentation.subscription.SubscriptionViewModel? = null,
+    onNavigateToSubscription: () -> Unit = {}
 ) {
+    val subState = subscriptionViewModel?.uiState?.collectAsState()?.value
+    var upgradeDialogMessage by remember { mutableStateOf<String?>(null) }
+
+    fun sendWithCreditCheck(prompt: String, requiresDeepReview: Boolean = false) {
+        val currentSub = subState
+        if (currentSub != null) {
+            if (requiresDeepReview && !com.example.data.subscription.SubscriptionRules.canUseDeepReview(currentSub.effectiveTier)) {
+                upgradeDialogMessage = "Deep Health Review is available on Pro (BDT 150/month) and Max (BDT 250/month). Upgrade to unlock it and go ad-free."
+                return
+            }
+            if (!com.example.data.subscription.SubscriptionRules.canSendAiMessage(currentSub.effectiveTier, currentSub.creditsUsed)) {
+                upgradeDialogMessage = if (currentSub.effectiveTier == com.example.data.subscription.SubscriptionTier.BASIC) {
+                    "You have used all 15 free AI credits for this month. Upgrade to Pro (150 credits, BDT 150/month) or Max (Unlimited, BDT 250/month) to keep chatting."
+                } else {
+                    "You have used all 150 Pro AI credits for this month. Upgrade to Max (BDT 250/month) for unlimited AI credits and Offline AI."
+                }
+                return
+            }
+            subscriptionViewModel?.consumeAiCreditIfLimited()
+        }
+        viewModel.sendUniversalAssistantMessage(prompt)
+    }
+
+    if (upgradeDialogMessage != null) {
+        AlertDialog(
+            onDismissRequest = { upgradeDialogMessage = null },
+            title = { Text("Upgrade your plan") },
+            text = { Text(upgradeDialogMessage.orEmpty()) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        upgradeDialogMessage = null
+                        onNavigateToSubscription()
+                    }
+                ) {
+                    Text("View plans")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { upgradeDialogMessage = null }) {
+                    Text("Later")
+                }
+            }
+        )
+    }
+
     var starterHandled by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(starter, fresh) {
         if (fresh && !starterHandled) {
@@ -74,7 +122,7 @@ fun UniversalAssistantScreen(
         } else if (!starter.isNullOrBlank() && !starterHandled) {
             starterHandled = true
             viewModel.startNewAssistantChat()
-            viewModel.sendUniversalAssistantMessage(starter)
+            sendWithCreditCheck(starter)
         }
     }
 
@@ -245,13 +293,26 @@ fun UniversalAssistantScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            if (selectedTab == 0) {
-                                if (messages.isEmpty()) "Fresh chat window" else "${messages.size} messages"
-                            } else {
-                                "${sessions.size} saved conversations"
+                            buildString {
+                                append(
+                                    if (selectedTab == 0) {
+                                        if (messages.isEmpty()) "Fresh chat window" else "${messages.size} messages"
+                                    } else {
+                                        "${sessions.size} saved conversations"
+                                    }
+                                )
+                                subState?.let { s ->
+                                    val rem = s.creditsRemaining
+                                    if (rem != null) {
+                                        append(String.format(Locale.US, " · %d credits left", rem))
+                                    } else {
+                                        append(" · Unlimited AI")
+                                    }
+                                }
                             },
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.clickable { onNavigateToSubscription() }
                         )
                     }
                 },
@@ -308,14 +369,14 @@ fun UniversalAssistantScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 SuggestionChip(
-                                    onClick = { viewModel.sendUniversalAssistantMessage(AssistantRouter.DEEP_REVIEW_PROMPT) },
+                                    onClick = { sendWithCreditCheck(AssistantRouter.DEEP_REVIEW_PROMPT, requiresDeepReview = true) },
                                     label = { Text("Deep review", fontSize = 12.sp, fontWeight = FontWeight.Medium) },
                                     icon = { Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp)) },
                                     shape = RoundedCornerShape(16.dp)
                                 )
                                 if (hasAssistantMsg && lastUserMsg.isNotBlank()) {
                                     SuggestionChip(
-                                        onClick = { viewModel.sendUniversalAssistantMessage(AssistantRouter.GO_DEEPER_PREFIX + lastUserMsg) },
+                                        onClick = { sendWithCreditCheck(AssistantRouter.GO_DEEPER_PREFIX + lastUserMsg) },
                                         label = { Text("Go deeper", fontSize = 12.sp, fontWeight = FontWeight.Medium) },
                                         icon = { Icon(Icons.Default.TrendingUp, contentDescription = null, modifier = Modifier.size(14.dp)) },
                                         shape = RoundedCornerShape(16.dp)
@@ -362,7 +423,7 @@ fun UniversalAssistantScreen(
                             IconButton(
                                 onClick = {
                                     if (input.isNotBlank() && !isLoading && !reviewPending) {
-                                        viewModel.sendUniversalAssistantMessage(input)
+                                        sendWithCreditCheck(input)
                                         input = ""
                                     }
                                 },
@@ -458,7 +519,7 @@ fun UniversalAssistantScreen(
                                 input = suggestion
                             },
                             onSendSuggestion = { suggestion ->
-                                viewModel.sendUniversalAssistantMessage(suggestion)
+                                sendWithCreditCheck(suggestion)
                             }
                         )
                     } else {
@@ -504,7 +565,8 @@ fun UniversalAssistantScreen(
                                         text = msg.text,
                                         modifier = Modifier.fillMaxWidth(),
                                         showFollowUps = !isLoading && msg === messages.last(),
-                                        onFollowUp = { question -> viewModel.sendUniversalAssistantMessage(question) }
+                                        onFollowUp = { question -> sendWithCreditCheck(question) },
+                                        reportSource = "assistant"
                                     )
                                 }
                             }

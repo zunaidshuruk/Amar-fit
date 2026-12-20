@@ -54,8 +54,13 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun TodayScreen(viewModel: ShasthoViewModel, navController: NavController) {
+fun TodayScreen(
+    viewModel: ShasthoViewModel,
+    navController: NavController,
+    subscriptionViewModel: com.example.presentation.subscription.SubscriptionViewModel? = null
+) {
     val profile by viewModel.userProfile.collectAsState()
+    val subState = subscriptionViewModel?.uiState?.collectAsState()?.value
     val isDark = true
 
     val streakAccent = AccentTokens.streakAccent(isDark = isDark)
@@ -142,6 +147,11 @@ fun TodayScreen(viewModel: ShasthoViewModel, navController: NavController) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            if (subState != null && com.example.data.subscription.SubscriptionRules.shouldShowAds(subState.effectiveTier)) {
+                com.example.ui.components.AdBanner(
+                    onUpgradeClick = { navController.navigate("subscription") }
+                )
+            }
             updateInfo?.let { update ->
                 Card(
                     modifier = Modifier
@@ -202,7 +212,9 @@ fun TodayScreen(viewModel: ShasthoViewModel, navController: NavController) {
                         val context = androidx.compose.ui.platform.LocalContext.current
                         Button(
                             onClick = {
-                                com.example.data.repository.UpdateChecker.downloadAndInstallApk(context, update)
+                                if (com.example.BuildConfig.ENABLE_SELF_UPDATE) {
+                                    com.example.data.repository.UpdateChecker.downloadAndInstallApk(context, update)
+                                }
                             },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),

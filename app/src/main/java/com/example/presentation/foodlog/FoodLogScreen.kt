@@ -561,6 +561,12 @@ fun FoodLogScreen(viewModel: ShasthoViewModel, navController: androidx.navigatio
                         
                         if (weeklyInsights != null) {
                             MarkdownText(text = weeklyInsights!!, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "General wellness guidance, not medical advice.",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         } else if (isLoadingInsights) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 CircularProgressIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)

@@ -73,7 +73,13 @@ object UpdateChecker {
     /** Deletes every update APK in the app's own storage and returns how many bytes that freed. */
     private fun deleteUpdateFiles(context: Context): Long {
         var freed = 0L
-        val dirs = listOfNotNull(context.getExternalFilesDir(null), context.externalCacheDir, context.cacheDir, context.filesDir)
+        val dirs = listOfNotNull(
+            context.getExternalFilesDir("updates"),
+            context.getExternalFilesDir(null),
+            context.externalCacheDir,
+            context.cacheDir,
+            context.filesDir
+        )
         for (dir in dirs) {
             dir.listFiles()?.filter { it.isFile && UpdateCleanupPolicy.isUpdateFile(it.name) }?.forEach { file ->
                 val size = file.length()
@@ -110,7 +116,9 @@ object UpdateChecker {
             .putInt(KEY_PENDING_VERSION, updateInfo.versionCode)
             .putLong(KEY_PENDING_STARTED, System.currentTimeMillis())
             .apply()
-        val destination = File(appContext.getExternalFilesDir(null), "amar_fit_update.apk")
+        val updatesDir = appContext.getExternalFilesDir("updates") ?: appContext.filesDir.resolve("updates")
+        if (!updatesDir.exists()) updatesDir.mkdirs()
+        val destination = File(updatesDir, "amar_fit_update.apk")
 
         val request = DownloadManager.Request(Uri.parse(updateInfo.downloadUrl))
             .setTitle("Downloading KardIQ Update")
