@@ -245,5 +245,83 @@ service cloud.firestore {
         && request.resource.data.note.size() <= 500;
       allow read, update, delete: if false;
     }
+
+    // --- Subscriptions, AI Credits, Admin Panel & AI Content Reports ---
+
+    function isAdmin() {
+      return request.auth != null && (
+        (request.auth.token.email == 'zunaid.shuruk@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Admin list is managed only from the Firebase Console / Admin SDK.
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    // Authoritative subscription tier. Users can only read their own record;
+    // only admins (or a trusted backend Admin SDK) may list or modify subscriptions.
+    match /subscriptions/{uid} {
+      allow get: if (request.auth != null && request.auth.uid == uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'tier', 'status', 'source', 'playProductId', 'expiresAt', 'updatedAt', 'updatedBy', 'adminNote'])
+        && request.resource.data.uid == uid
+        && request.resource.data.tier in ['basic', 'pro', 'max']
+        && request.resource.data.status in ['active', 'grace', 'canceled', 'expired']
+        && request.resource.data.adminNote is string
+        && request.resource.data.adminNote.size() <= 500;
+      allow delete: if isAdmin();
+    }
+
+    // Monthly AI credit counter. Users can read their own usage and only increment by +1;
+    // admins can reset or adjust credits.
+    match /ai_usage/{uid}/months/{monthKey} {
+      allow read: if (request.auth != null && request.auth.uid == uid) || isAdmin();
+      allow create: if isAdmin() || (
+        request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['monthKey', 'creditsUsed', 'updatedAt'])
+        && request.resource.data.monthKey == monthKey
+        && request.resource.data.creditsUsed == 1
+      );
+      allow update: if isAdmin() || (
+        request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['monthKey', 'creditsUsed', 'updatedAt'])
+        && request.resource.data.monthKey == monthKey
+        && request.resource.data.creditsUsed is int
+        && resource.data.creditsUsed is int
+        && request.resource.data.creditsUsed == resource.data.creditsUsed + 1
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Google Play Billing purchase tokens awaiting server/admin verification.
+    match /purchase_verifications/{docId} {
+      allow read: if (request.auth != null && resource.data.uid == request.auth.uid) || isAdmin();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'productId', 'purchaseToken', 'orderId', 'status', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.productId in ['kardiq_pro_monthly', 'kardiq_max_monthly']
+        && request.resource.data.status == 'pending'
+        && request.resource.data.purchaseToken is string
+        && request.resource.data.purchaseToken.size() <= 512;
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
+    // User-submitted reports for offensive/inaccurate AI responses (Play AI policy).
+    match /ai_reports/{reportId} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['reporterUid', 'reason', 'note', 'snippet', 'source', 'status', 'createdAt'])
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.reason in ['inaccurate', 'harmful', 'offensive', 'medical_claim', 'other']
+        && request.resource.data.status == 'open'
+        && request.resource.data.note is string && request.resource.data.note.size() <= 500
+        && request.resource.data.snippet is string && request.resource.data.snippet.size() <= 600;
+      allow read, update: if isAdmin();
+      allow delete: if false;
+    }
   }
 }

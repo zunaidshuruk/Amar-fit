@@ -9,7 +9,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -66,9 +65,13 @@ fun SettingsScreen(
     onNavigateToAbout: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onNavigateToCustomizeNav: () -> Unit = {},
-    onNavigateToNotifications: () -> Unit = {}
+    onNavigateToNotifications: () -> Unit = {},
+    subscriptionViewModel: com.example.presentation.subscription.SubscriptionViewModel? = null,
+    onNavigateToSubscription: () -> Unit = {},
+    onNavigateToAdminSubscriptions: () -> Unit = {}
 ) {
     val profile by viewModel.userProfile.collectAsState()
+    val subState = subscriptionViewModel?.uiState?.collectAsState()?.value
     val cloudSync by viewModel.cloudSyncStatus.collectAsState()
     val isDark = true
 
@@ -256,15 +259,19 @@ fun SettingsScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     val pUri = profile?.profilePictureUri
-                    if (!pUri.isNullOrEmpty()) {
-                        var decodedBitmap: androidx.compose.ui.graphics.ImageBitmap? = null
-                        if (!pUri.startsWith("http") && !pUri.startsWith("content://")) {
+                    val decodedBitmap = remember(pUri) {
+                        if (!pUri.isNullOrEmpty() && !pUri.startsWith("http") && !pUri.startsWith("content://")) {
                             try {
                                 val decodedBytes = android.util.Base64.decode(pUri, android.util.Base64.DEFAULT)
-                                decodedBitmap = android.graphics.BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.size)?.let { it.asImageBitmap() }
-                            } catch (e: Exception) { }
+                                android.graphics.BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.size)?.asImageBitmap()
+                            } catch (_: Exception) {
+                                null
+                            }
+                        } else {
+                            null
                         }
-
+                    }
+                    if (!pUri.isNullOrEmpty()) {
                         if (decodedBitmap != null) {
                             androidx.compose.foundation.Image(
                                 bitmap = decodedBitmap,
@@ -986,6 +993,49 @@ fun SettingsScreen(
                         contentDescription = "Customize navigation bar",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onNavigateToSubscription() }
+                        .padding(vertical = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("Subscription & Plan", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground)
+                        val tierLabel = subState?.effectiveTier?.let { t ->
+                            "${t.displayName} (${com.example.data.subscription.SubscriptionRules.formatBdtPrice(t.monthlyPriceBdt)})"
+                        } ?: "Basic (Free) · Pro · Max"
+                        Text(tierLabel, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = "Subscription and plan",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (subState?.isAdmin == true) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onNavigateToAdminSubscriptions() }
+                            .padding(vertical = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("Admin: Subscriptions", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+                            Text("Monitor & modify plans, credits, and AI reports", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(
+                            imageVector = Icons.Default.ChevronRight,
+                            contentDescription = "Admin subscriptions",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(

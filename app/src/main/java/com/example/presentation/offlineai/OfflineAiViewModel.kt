@@ -183,9 +183,16 @@ class OfflineAiViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch(Dispatchers.IO) {
             _modelSizeLabel.value = "Checking size…"
             val urlStr = _modelUrlInput.value.trim()
+            if (!urlStr.startsWith("https://")) {
+                remoteSizeBytes = -1L
+                _modelSizeLabel.value = "size unknown"
+                return@launch
+            }
+            var connection: HttpURLConnection? = null
             try {
                 val url = URL(urlStr)
-                val connection = url.openConnection() as HttpURLConnection
+                connection = (url.openConnection() as? HttpURLConnection)
+                    ?: throw IllegalStateException("Expected HTTPS connection")
                 connection.requestMethod = "HEAD"
                 connection.instanceFollowRedirects = true
                 connection.connectTimeout = 10000
@@ -193,7 +200,6 @@ class OfflineAiViewModel(application: Application) : AndroidViewModel(applicatio
                 connection.connect()
                 val length = connection.contentLengthLong
                 remoteSizeBytes = length
-                connection.disconnect()
 
                 if (length > 0) {
                     val sizeGb = length / (1024.0 * 1024.0 * 1024.0)
@@ -209,6 +215,8 @@ class OfflineAiViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (e: Throwable) {
                 remoteSizeBytes = -1L
                 _modelSizeLabel.value = "size unknown"
+            } finally {
+                connection?.disconnect()
             }
         }
     }
@@ -321,8 +329,9 @@ class OfflineAiViewModel(application: Application) : AndroidViewModel(applicatio
         }
 
         try {
-            val fileName = Uri.parse(rawUrl).lastPathSegment?.let { if (it.endsWith(".litertlm", ignoreCase = true)) it else null } ?: defaultModelFileName
-            val destFile = File(extDir, fileName)
+            val fileName = sanitizeModelFileName(Uri.parse(rawUrl).lastPathSegment, fallback = defaultModelFileName)
+                ?: defaultModelFileName
+            val destFile = resolveSafeModelFile(extDir, fileName)
             if (destFile.exists()) destFile.delete()
 
             val request = DownloadManager.Request(Uri.parse(rawUrl))
@@ -429,18 +438,17 @@ class OfflineAiViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val contentResolver = context.contentResolver
-                var fileName: String? = null
+                var extractedName: String? = null
                 contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                     val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                     if (cursor.moveToFirst() && nameIndex >= 0) {
-                        fileName = cursor.getString(nameIndex)
+                        extractedName = cursor.getString(nameIndex)
                     }
                 }
-                if (fileName.isNullOrBlank()) {
-                    fileName = uri.lastPathSegment ?: "model.litertlm"
-                }
-                if (!fileName!!.endsWith(".litertlm", ignoreCase = true)) {
-                    _downloadState.value = DownloadState.Failed("Please choose a .litertlm model file")
+                val rawFileName = extractedName ?: uri.lastPathSegment
+                val safeFileName = sanitizeModelFileName(rawFileName)
+                if (safeFileName == null) {
+                    _downloadState.value = DownloadState.Failed("Please choose a valid .litertlm model file")
                     return@launch
                 }
 
@@ -458,31 +466,30 @@ class OfflineAiViewModel(application: Application) : AndroidViewModel(applicatio
 
                 val modelsDir = getModelsDir()
                 if (!modelsDir.exists()) modelsDir.mkdirs()
-                val tempFile = File(modelsDir, "import.tmp")
+                val tempFile = resolveSafeModelFile(modelsDir, "import.tmp")
                 if (tempFile.exists()) tempFile.delete()
 
-                val inputStream = contentResolver.openInputStream(uri)
-                    ?: throw IllegalStateException("Could not open input stream")
+                val targetFile = resolveSafeModelFile(modelsDir, safeFileName)
                 _downloadState.value = DownloadState.Downloading(0, 0, fileSize)
 
-                val outputStream = FileOutputStream(tempFile)
-                val buffer = ByteArray(64 * 1024)
-                var bytesRead: Int
-                var totalRead = 0L
+                contentResolver.openInputStream(uri)?.use { inputStream ->
+                    FileOutputStream(tempFile).use { outputStream ->
+                        val buffer = ByteArray(64 * 1024)
+                        var bytesRead: Int
+                        var totalRead = 0L
 
-                while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                    outputStream.write(buffer, 0, bytesRead)
-                    totalRead += bytesRead
-                    if (fileSize > 0) {
-                        val pct = ((totalRead * 100) / fileSize).toInt()
-                        _downloadState.value = DownloadState.Downloading(pct, totalRead, fileSize)
+                        while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                            outputStream.write(buffer, 0, bytesRead)
+                            totalRead += bytesRead
+                            if (fileSize > 0) {
+                                val pct = ((totalRead * 100) / fileSize).toInt()
+                                _downloadState.value = DownloadState.Downloading(pct, totalRead, fileSize)
+                            }
+                        }
+                        outputStream.flush()
                     }
-                }
-                outputStream.flush()
-                outputStream.close()
-                inputStream.close()
+                } ?: throw IllegalStateException("Could not open input stream")
 
-                val targetFile = File(modelsDir, fileName!!)
                 if (targetFile.exists()) targetFile.delete()
                 val renamed = tempFile.renameTo(targetFile)
                 if (!renamed) {
@@ -776,5 +783,30 @@ class OfflineAiViewModel(application: Application) : AndroidViewModel(applicatio
         super.onCleared()
         activeGenerationJob?.cancel()
         downloadPollingJob?.cancel()
+    }
+
+    companion object {
+        internal fun sanitizeModelFileName(rawName: String?, fallback: String? = null): String? {
+            if (rawName.isNullOrBlank()) return fallback
+            // Reject raw path separators or parent traversal before stripping base name
+            val trimmed = rawName.trim()
+            if (trimmed.contains("..")) return fallback
+            val baseName = trimmed.substringAfterLast('/').substringAfterLast('\\').trim()
+            if (baseName.isEmpty() || baseName == "." || baseName == ".." || !baseName.endsWith(".litertlm", ignoreCase = true)) {
+                return fallback
+            }
+            val safe = baseName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            return if (safe.endsWith(".litertlm", ignoreCase = true)) safe else fallback
+        }
+
+        internal fun resolveSafeModelFile(modelsDir: File, fileName: String): File {
+            val canonicalDir = modelsDir.canonicalFile
+            val candidate = File(canonicalDir, fileName).canonicalFile
+            val dirPrefix = canonicalDir.path.let { if (it.endsWith(File.separator)) it else it + File.separator }
+            if (!candidate.path.startsWith(dirPrefix)) {
+                throw SecurityException("Unsafe model file path")
+            }
+            return candidate
+        }
     }
 }

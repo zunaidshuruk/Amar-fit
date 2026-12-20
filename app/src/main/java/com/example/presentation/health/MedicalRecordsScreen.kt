@@ -183,8 +183,7 @@ fun MedicalRecordsScreen(
                                     }
                                 }
                                 IconButton(
-                                    onClick = { viewModel.deleteMedicalRecord(record) },
-                                    modifier = Modifier.size(36.dp)
+                                    onClick = { viewModel.deleteMedicalRecord(record) }
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Delete,

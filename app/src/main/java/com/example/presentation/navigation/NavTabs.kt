@@ -33,6 +33,17 @@ object NavTabs {
     )
     private val DM_ROUTE = Regex("""^dm/[A-Za-z0-9_-]{1,100}/[^/]{0,80}$""")
 
+    fun dmRoute(pairId: String, friendName: String): String {
+        val rawEncoded = java.net.URLEncoder.encode(friendName, "UTF-8").replace("+", "%20")
+        var truncated = if (rawEncoded.length <= 80) rawEncoded else rawEncoded.take(80)
+        // Avoid leaving an incomplete %XX escape sequence at the end after truncation
+        val pctIndex = truncated.lastIndexOf('%')
+        if (pctIndex >= truncated.length - 2 && pctIndex >= 0) {
+            truncated = truncated.substring(0, pctIndex)
+        }
+        return "dm/$pairId/$truncated"
+    }
+
     fun isAllowedNotificationRoute(route: String?): Boolean =
         route != null && (route in NOTIFICATION_ROUTES || DM_ROUTE.matches(route))
 

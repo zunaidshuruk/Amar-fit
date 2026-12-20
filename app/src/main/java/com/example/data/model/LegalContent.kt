@@ -124,8 +124,16 @@ We use your information to:
 | Google Health Connect | Reading/writing health & fitness data on your device |
 | Open Food Facts | Barcode lookup for packaged food nutrition data |
 | Google Sign-In | Optional sign-in method |
+| Google Play Billing | Processing optional Pro and Max monthly subscriptions |
+| Google AdMob | Showing banner ads on the free Basic plan only (never using health data) |
 
 Each of these providers has its own privacy practices governing how they handle data passed to them. We encourage you to review Google's privacy policy for details on how Firebase and Gemini handle data.
+
+### 1.7 Subscriptions, Ads, and AI Reports
+- KardIQ offers three plans: Basic (free, includes banner ads and 15 AI credits/month), Pro (BDT 150/month, ad-free with 150 AI credits/month and Deep Health Review), and Max (BDT 250/month, ad-free with unlimited AI credits and Offline AI).
+- Paid subscriptions are processed through Google Play Billing; KardIQ does not receive or store your card details. We store your plan tier, status, expiry date, monthly AI credit count, and any Google Play verification record needed to manage access.
+- Banner ads on the free Basic plan are served by Google AdMob. We never send your health, medical, cycle, or message data to advertisers.
+- If you report an AI response, we save the reason, optional note, and a short excerpt of that response so our team can review it.
 
 ## 5. Your Choices and Rights
 
@@ -209,9 +217,15 @@ You agree not to:
 - Challenges award in-app points and badges only; they carry no real-world monetary value.
 
 ## 6. AI Features
-
 - AI-powered features (food analysis, chat, coaching, glucose guidance) are powered by Google's Gemini API and may occasionally produce inaccurate, incomplete, or nonsensical results. Always review AI-suggested food log entries before confirming them.
+- You can flag inaccurate, unsafe, or inappropriate AI responses using the report icon on any AI message card.
 - Voice and phonetic-Bangla input, where available, are provided as a convenience and may not always be interpreted correctly.
+
+## 6.1 Subscriptions and Plans
+- KardIQ Basic is free (supported by banner ads, 15 AI credits/month).
+- KardIQ Pro (BDT 150/month) removes ads and includes 150 AI credits/month and Deep Health Review.
+- KardIQ Max (BDT 250/month) removes ads and includes unlimited AI credits, Deep Health Review, and Offline AI access.
+- Paid subscriptions are billed monthly and renew automatically via Google Play unless canceled at least 24 hours before the renewal date in your Google Play subscription settings.
 
 ## 7. Third-Party Services
 

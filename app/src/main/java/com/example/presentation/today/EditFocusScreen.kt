@@ -373,18 +373,22 @@ private fun ActiveTileRow(
 
         IconButton(
             onClick = onRemove,
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .testTag("remove_tile_${tileId}")
+            modifier = Modifier.testTag("remove_tile_${tileId}")
         ) {
-            Icon(
-                imageVector = Icons.Default.Remove,
-                contentDescription = "Remove $title",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Remove,
+                    contentDescription = "Remove $title",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }
@@ -446,12 +450,12 @@ private fun TileOptionCard(
                         )
                     }
                 } else {
-                    IconButton(
-                        onClick = onAdd,
+                    Box(
                         modifier = Modifier
                             .size(24.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Add,
@@ -550,12 +554,12 @@ private fun SmallTileOptionCard(
                         )
                     }
                 } else {
-                    IconButton(
-                        onClick = onAdd,
+                    Box(
                         modifier = Modifier
                             .size(22.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Add,

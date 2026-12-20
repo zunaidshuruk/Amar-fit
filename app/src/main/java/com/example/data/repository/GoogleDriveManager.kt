@@ -114,7 +114,7 @@ object GoogleDriveManager {
                 alt = "media"
             )
 
-            val jsonString = responseBody.string()
+            val jsonString = responseBody.use { it.string() }
             val jsonAdapter = RetrofitClient.moshi.adapter(DriveBackupPayload::class.java)
             jsonAdapter.fromJson(jsonString)
         } catch (e: Exception) {

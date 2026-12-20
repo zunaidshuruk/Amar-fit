@@ -29,9 +29,10 @@ object UpdateChecker {
     suspend fun checkForUpdate(currentVersionCode: Int): UpdateInfo? = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder().url(LATEST_RELEASE_URL).build()
-            val response = RetrofitClient.okHttpClient.newCall(request).execute()
-            val body = response.body?.string() ?: return@withContext null
-            if (!response.isSuccessful) return@withContext null
+            val body = RetrofitClient.okHttpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                response.body?.string() ?: return@withContext null
+            }
 
             val json = JSONObject(body)
             val tagName = json.optString("tag_name", "").removePrefix("v")
@@ -42,8 +43,9 @@ object UpdateChecker {
             var downloadUrl = ""
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
-                if (asset.optString("name", "").endsWith(".apk")) {
-                    downloadUrl = asset.optString("browser_download_url", "")
+                val candidateUrl = asset.optString("browser_download_url", "")
+                if (asset.optString("name", "").endsWith(".apk") && candidateUrl.startsWith("https://")) {
+                    downloadUrl = candidateUrl
                     break
                 }
             }
@@ -71,7 +73,13 @@ object UpdateChecker {
     /** Deletes every update APK in the app's own storage and returns how many bytes that freed. */
     private fun deleteUpdateFiles(context: Context): Long {
         var freed = 0L
-        val dirs = listOfNotNull(context.getExternalFilesDir(null), context.externalCacheDir, context.cacheDir, context.filesDir)
+        val dirs = listOfNotNull(
+            context.getExternalFilesDir("updates"),
+            context.getExternalFilesDir(null),
+            context.externalCacheDir,
+            context.cacheDir,
+            context.filesDir
+        )
         for (dir in dirs) {
             dir.listFiles()?.filter { it.isFile && UpdateCleanupPolicy.isUpdateFile(it.name) }?.forEach { file ->
                 val size = file.length()
@@ -100,13 +108,17 @@ object UpdateChecker {
     }
 
     fun downloadAndInstallApk(context: Context, updateInfo: UpdateInfo) {
+        if (!updateInfo.downloadUrl.startsWith("https://")) return
+        val appContext = context.applicationContext
         // an older download (or any other leftover APK) goes first, so there is never more than one file
-        deleteUpdateFiles(context)
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        deleteUpdateFiles(appContext)
+        appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt(KEY_PENDING_VERSION, updateInfo.versionCode)
             .putLong(KEY_PENDING_STARTED, System.currentTimeMillis())
             .apply()
-        val destination = File(context.getExternalFilesDir(null), "amar_fit_update.apk")
+        val updatesDir = appContext.getExternalFilesDir("updates") ?: appContext.filesDir.resolve("updates")
+        if (!updatesDir.exists()) updatesDir.mkdirs()
+        val destination = File(updatesDir, "amar_fit_update.apk")
 
         val request = DownloadManager.Request(Uri.parse(updateInfo.downloadUrl))
             .setTitle("Downloading KardIQ Update")
@@ -114,7 +126,7 @@ object UpdateChecker {
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationUri(Uri.fromFile(destination))
 
-        val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val downloadManager = appContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val downloadId = downloadManager.enqueue(request)
 
         val onComplete = object : BroadcastReceiver() {
@@ -122,23 +134,23 @@ object UpdateChecker {
                 val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1)
                 if (id == downloadId) {
                     try {
-                        context.unregisterReceiver(this)
+                        appContext.unregisterReceiver(this)
                     } catch (e: Exception) {
                         // ignore
                     }
-                    installApk(ctx, destination)
+                    installApk(appContext, destination)
                 }
             }
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(
+            appContext.registerReceiver(
                 onComplete,
                 IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
                 Context.RECEIVER_EXPORTED
             )
         } else {
-            context.registerReceiver(
+            appContext.registerReceiver(
                 onComplete,
                 IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
             )

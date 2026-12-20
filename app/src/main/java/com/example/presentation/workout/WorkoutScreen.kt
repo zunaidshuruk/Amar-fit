@@ -7,7 +7,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -25,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -81,9 +81,6 @@ fun WorkoutScreen(viewModel: ShasthoViewModel) {
         }
     }
 
-    val bodyTextColor = android.graphics.Color.parseColor("#E2E8F0")
-    val linkTextColor = android.graphics.Color.parseColor("#93C5FD")
-    
     val context = LocalContext.current
     val isSyncing by viewModel.isSyncing.collectAsState()
     LaunchedEffect(Unit) {
@@ -789,8 +786,8 @@ fun SavedWorkoutDetailView(
     loadLibrary: suspend () -> List<LibraryExercise>
 ) {
     var showEditor by remember { mutableStateOf(false) }
-    val bodyTextColor = android.graphics.Color.parseColor("#E2E8F0")
-    val linkTextColor = android.graphics.Color.parseColor("#93C5FD")
+    val bodyTextColor = MaterialTheme.colorScheme.onSurface.toArgb()
+    val linkTextColor = MaterialTheme.colorScheme.primary.toArgb()
 
     val parsedPlan: WorkoutPlan? = remember(workout.structuredJson) {
         if (workout.structuredJson.isNotBlank()) {

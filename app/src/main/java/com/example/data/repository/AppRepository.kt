@@ -1177,20 +1177,22 @@ class AppRepository(
 
     suspend fun lookupBarcodeProduct(barcode: String): String = withContext(Dispatchers.IO) {
         val cleanBarcode = barcode.trim()
-        if (cleanBarcode.isEmpty()) {
+        if (!Regex("^[A-Za-z0-9._-]{1,64}$").matches(cleanBarcode) || cleanBarcode.contains("..")) {
             return@withContext """{"name": "Error", "category": "Error", "calories": 0, "carbs": 0, "protein": 0, "fat": 0, "sodium": 0, "sugar": 0, "fiber": 0, "description": "Invalid barcode."}"""
         }
-        val url = "https://world.openfoodfacts.org/api/v0/product/$cleanBarcode.json"
+        val encodedBarcode = android.net.Uri.encode(cleanBarcode)
+        val url = "https://world.openfoodfacts.org/api/v0/product/$encodedBarcode.json"
         val request = okhttp3.Request.Builder()
             .url(url)
             .header("User-Agent", "KardIQ - Android - Version 1.0")
             .get()
             .build()
         try {
-            val response = RetrofitClient.okHttpClient.newCall(request).execute()
-            val responseBody = response.body?.string() ?: ""
-            if (!response.isSuccessful) {
-                return@withContext """{"name": "Error", "category": "Error", "calories": 0, "carbs": 0, "protein": 0, "fat": 0, "sodium": 0, "sugar": 0, "fiber": 0, "description": "Barcode $cleanBarcode not found in Open Food Facts database (HTTP ${response.code})."}"""
+            val (isSuccessful, code, responseBody) = RetrofitClient.okHttpClient.newCall(request).execute().use { response ->
+                Triple(response.isSuccessful, response.code, response.body?.string() ?: "")
+            }
+            if (!isSuccessful) {
+                return@withContext """{"name": "Error", "category": "Error", "calories": 0, "carbs": 0, "protein": 0, "fat": 0, "sodium": 0, "sugar": 0, "fiber": 0, "description": "Barcode $cleanBarcode not found in Open Food Facts database (HTTP $code)."}"""
             }
             val rootJson = org.json.JSONObject(responseBody)
             val status = rootJson.optInt("status", 0)
@@ -1820,10 +1822,10 @@ class AppRepository(
                             .url(url)
                             .post(requestBodyOkHttp)
                             .build()
-                        val response = RetrofitClient.okHttpClient.newCall(request).execute()
-                        val bodyString = response.body?.string() ?: ""
-                        if (!response.isSuccessful) {
-                            val code = response.code
+                        val (isSuccessful, code, bodyString) = RetrofitClient.okHttpClient.newCall(request).execute().use { response ->
+                            Triple(response.isSuccessful, response.code, response.body?.string() ?: "")
+                        }
+                        if (!isSuccessful) {
                             if (code == 429 || code == 403 || code == 404 || code == 503 || code == 400) {
                                 lastError = Exception("HTTP $code: $bodyString")
                                 continue // try next key or model

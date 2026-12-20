@@ -782,6 +782,7 @@ class ShasthoViewModel(application: Application) : AndroidViewModel(application)
     val updateInfo: StateFlow<com.example.data.repository.UpdateChecker.UpdateInfo?> = _updateInfo.asStateFlow()
 
     fun checkForAppUpdate() {
+        if (!com.example.BuildConfig.ENABLE_SELF_UPDATE) return
         viewModelScope.launch {
             val info = com.example.data.repository.UpdateChecker.checkForUpdate(com.example.BuildConfig.VERSION_CODE)
             _updateInfo.value = info
@@ -863,7 +864,8 @@ class ShasthoViewModel(application: Application) : AndroidViewModel(application)
             }
 
             val csvContent = rows.joinToString("\n")
-            val file = java.io.File(getApplication<Application>().cacheDir, "glucose_template.csv")
+            val exportsDir = java.io.File(getApplication<Application>().cacheDir, "exports").apply { mkdirs() }
+            val file = java.io.File(exportsDir, "glucose_template.csv")
             file.writeText(csvContent)
 
             androidx.core.content.FileProvider.getUriForFile(

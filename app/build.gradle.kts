@@ -19,6 +19,12 @@ android {
     versionCode = 39
     versionName = "3.7.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    val enableSelfUpdate = (project.findProperty("enableSelfUpdate") as? String)?.toBoolean() ?: false
+    buildConfigField("boolean", "ENABLE_SELF_UPDATE", enableSelfUpdate.toString())
+    val admobAppId = System.getenv("ADMOB_APP_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544~3347511713"
+    val admobBannerUnitId = System.getenv("ADMOB_BANNER_UNIT_ID")?.takeIf { it.isNotBlank() } ?: "ca-app-pub-3940256099942544/6300978111"
+    manifestPlaceholders["admobAppId"] = admobAppId
+    buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"$admobBannerUnitId\"")
   }
   signingConfigs {
     getByName("debug") {
@@ -49,7 +55,8 @@ android {
     }
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       signingConfig = signingConfigs.getByName("release")
     }
@@ -66,6 +73,11 @@ android {
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
+  }
+  packaging {
+    jniLibs {
+      useLegacyPackaging = false
+    }
   }
 }
 // Configure the Secrets Gradle Plugin to use .env and .env.example files
@@ -148,6 +160,8 @@ dependencies {
   implementation(libs.okhttp)
   implementation("com.google.mlkit:barcode-scanning:17.3.0")
   implementation(libs.zxing.core)
+  implementation(libs.billing.ktx)
+  implementation(libs.play.services.ads)
   implementation("com.google.ai.edge.litertlm:litertlm-android:0.17.1")
   // implementation(libs.play.services.location)
   implementation(libs.retrofit)

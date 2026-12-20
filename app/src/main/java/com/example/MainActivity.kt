@@ -112,6 +112,7 @@ fun tabForRoute(route: String): TabScreen? = chooseableTabs.firstOrNull { it.rou
 
 class MainActivity : ComponentActivity() {
   private val viewModel: ShasthoViewModel by viewModels()
+  private val subscriptionViewModel: com.example.presentation.subscription.SubscriptionViewModel by viewModels()
   private var pendingNavigationRoute by mutableStateOf<String?>(null)
 
   @OptIn(ExperimentalPermissionsApi::class, ExperimentalMaterial3Api::class)
@@ -122,9 +123,11 @@ class MainActivity : ComponentActivity() {
     NotificationHelper.createNotificationChannel(this)
 
     // downloaded update APKs (about 105 MB each) are deleted as soon as that update is installed (also done right after an update by BootReceiver)
-    val appContextForCleanup = applicationContext
-    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-        com.example.data.repository.UpdateChecker.cleanUpOldApks(appContextForCleanup, BuildConfig.VERSION_CODE)
+    if (BuildConfig.ENABLE_SELF_UPDATE) {
+        val appContextForCleanup = applicationContext
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            com.example.data.repository.UpdateChecker.cleanUpOldApks(appContextForCleanup, BuildConfig.VERSION_CODE)
+        }
     }
 
     com.google.firebase.messaging.FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
@@ -255,47 +258,59 @@ class MainActivity : ComponentActivity() {
                           actions = {
                               Box(
                                   modifier = Modifier
-                                      .padding(end = 16.dp)
-                                      .size(36.dp)
+                                      .padding(end = 10.dp)
+                                      .size(48.dp)
                                       .clip(CircleShape)
-                                      .background(MaterialTheme.colorScheme.surfaceVariant)
-                                      .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                                      .shadow(2.dp, CircleShape)
                                       .clickable { navController.navigate("profile") },
                                   contentAlignment = Alignment.Center
                               ) {
-                                  if (!userProfile?.profilePictureUri.isNullOrEmpty()) {
-                                      var decodedBitmap: androidx.compose.ui.graphics.ImageBitmap? = null
-                                      if (!userProfile!!.profilePictureUri!!.startsWith("http") && !userProfile!!.profilePictureUri!!.startsWith("content://")) {
-                                          try {
-                                              val decodedBytes = android.util.Base64.decode(userProfile!!.profilePictureUri, android.util.Base64.DEFAULT)
-                                              decodedBitmap = android.graphics.BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.size)?.let { it.asImageBitmap() }
-                                          } catch (e: Exception) { }
+                                  Box(
+                                      modifier = Modifier
+                                          .size(36.dp)
+                                          .clip(CircleShape)
+                                          .background(MaterialTheme.colorScheme.surfaceVariant)
+                                          .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                                          .shadow(2.dp, CircleShape),
+                                      contentAlignment = Alignment.Center
+                                  ) {
+                                      val avatarUri = userProfile?.profilePictureUri
+                                      val decodedBitmap = remember(avatarUri) {
+                                          if (!avatarUri.isNullOrEmpty() && !avatarUri.startsWith("http") && !avatarUri.startsWith("content://")) {
+                                              try {
+                                                  val decodedBytes = android.util.Base64.decode(avatarUri, android.util.Base64.DEFAULT)
+                                                  android.graphics.BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.size)?.asImageBitmap()
+                                              } catch (_: Exception) {
+                                                  null
+                                              }
+                                          } else {
+                                              null
+                                          }
                                       }
-                                      
-                                      if (decodedBitmap != null) {
-                                          androidx.compose.foundation.Image(
-                                              bitmap = decodedBitmap,
-                                              contentDescription = "Profile Picture",
-                                              modifier = Modifier.fillMaxSize(),
-                                              contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                                          )
+                                      if (!avatarUri.isNullOrEmpty()) {
+                                          if (decodedBitmap != null) {
+                                              Image(
+                                                  bitmap = decodedBitmap,
+                                                  contentDescription = "Profile Picture",
+                                                  modifier = Modifier.fillMaxSize(),
+                                                  contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                              )
+                                          } else {
+                                              AsyncImage(
+                                                  model = avatarUri,
+                                                  contentDescription = "Profile Picture",
+                                                  modifier = Modifier.fillMaxSize(),
+                                                  contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                              )
+                                          }
                                       } else {
-                                          AsyncImage(
-                                              model = userProfile?.profilePictureUri,
-                                              contentDescription = "Profile Picture",
-                                              modifier = Modifier.fillMaxSize(),
-                                              contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                          val initial = userProfile?.name?.firstOrNull()?.toString() ?: "G"
+                                          Text(
+                                              text = initial,
+                                              fontWeight = FontWeight.Bold,
+                                              color = MaterialTheme.colorScheme.primary,
+                                              fontSize = 14.sp
                                           )
                                       }
-                                  } else {
-                                      val initial = userProfile?.name?.firstOrNull()?.toString() ?: "G"
-                                      Text(
-                                          text = initial,
-                                          fontWeight = FontWeight.Bold,
-                                          color = MaterialTheme.colorScheme.primary,
-                                          fontSize = 14.sp
-                                      )
                                   }
                               }
                           },
@@ -436,7 +451,7 @@ class MainActivity : ComponentActivity() {
                   }
                   
                   // MAIN TABS
-                  composable(TabScreen.Today.route) { TodayScreen(viewModel, navController) }
+                  composable(TabScreen.Today.route) { TodayScreen(viewModel, navController, subscriptionViewModel) }
                   composable(TabScreen.Fitness.route) { FitnessScreen(viewModel) }
                   composable(TabScreen.Nutrition.route) { NutritionScreen(viewModel, navController) }
                   composable(TabScreen.Sleep.route) { SleepScreen(viewModel, navController) }
@@ -454,7 +469,20 @@ class MainActivity : ComponentActivity() {
                   composable("recipe") { RecipeScreen(viewModel = viewModel, onNavigateBack = { navController.popBackStack() }) }
                   composable("foodlog") { FoodLogScreen(viewModel = viewModel, navController = navController, onNavigateToScanner = { navController.navigate("scanner") }, onNavigateBack = { navController.popBackStack() }) }
                   composable("profile") { com.example.presentation.profile.ProfileScreen(viewModel = viewModel, onNavigateBack = { navController.popBackStack() }, onOpenSettings = { navController.navigate("settings") }, onOpenHealthGoals = { navController.navigate("health_goals") }) }
-                  composable("settings") { SettingsScreen(viewModel = viewModel, onNavigateToAppearance = { navController.navigate("appearance") }, onNavigateBack = { navController.popBackStack() }, onLogout = { navController.navigate("auth") { popUpTo(0) { inclusive = true } } }, onNavigateToHealthGoals = { navController.navigate("health_goals") }, onNavigateToFriends = { navController.navigate("friends") }, onNavigateToAbout = { navController.navigate("about") }, onOpenProfile = { navController.navigate("profile") }, onNavigateToCustomizeNav = { navController.navigate("customize_nav") }, onNavigateToNotifications = { navController.navigate("notification_settings") }) }
+                  composable("settings") { SettingsScreen(viewModel = viewModel, onNavigateToAppearance = { navController.navigate("appearance") }, onNavigateBack = { navController.popBackStack() }, onLogout = { navController.navigate("auth") { popUpTo(0) { inclusive = true } } }, onNavigateToHealthGoals = { navController.navigate("health_goals") }, onNavigateToFriends = { navController.navigate("friends") }, onNavigateToAbout = { navController.navigate("about") }, onOpenProfile = { navController.navigate("profile") }, onNavigateToCustomizeNav = { navController.navigate("customize_nav") }, onNavigateToNotifications = { navController.navigate("notification_settings") }, subscriptionViewModel = subscriptionViewModel, onNavigateToSubscription = { navController.navigate("subscription") }, onNavigateToAdminSubscriptions = { navController.navigate("admin_subscriptions") }) }
+                  composable("subscription") {
+                      com.example.presentation.subscription.SubscriptionScreen(
+                          subscriptionViewModel = subscriptionViewModel,
+                          onNavigateBack = { navController.popBackStack() },
+                          onOpenAdminPanel = { navController.navigate("admin_subscriptions") }
+                      )
+                  }
+                  composable("admin_subscriptions") {
+                      com.example.presentation.subscription.AdminSubscriptionsScreen(
+                          subscriptionViewModel = subscriptionViewModel,
+                          onNavigateBack = { navController.popBackStack() }
+                      )
+                  }
                   composable("privacy_consent") {
                       com.example.presentation.auth.ConsentGateScreen(
                           onAccept = {
@@ -492,7 +520,7 @@ class MainActivity : ComponentActivity() {
                       )
                   }
                   composable("health_goals") { HealthGoalsScreen(viewModel = viewModel, onNavigateBack = { navController.popBackStack() }) }
-                  composable("friends") { FriendsScreen(viewModel = viewModel, onNavigateBack = { navController.popBackStack() }, onNavigateToLeaderboard = { navController.navigate("leaderboard") }, onNavigateToDm = { pairId, name -> navController.navigate("dm/$pairId/$name") }) }
+                  composable("friends") { FriendsScreen(viewModel = viewModel, onNavigateBack = { navController.popBackStack() }, onNavigateToLeaderboard = { navController.navigate("leaderboard") }, onNavigateToDm = { pairId, name -> navController.navigate(com.example.presentation.navigation.NavTabs.dmRoute(pairId, name)) }) }
                   composable(
                       route = "universal_assistant?starter={starter}&fresh={fresh}",
                       arguments = listOf(
@@ -511,7 +539,9 @@ class MainActivity : ComponentActivity() {
                           viewModel = viewModel,
                           onNavigateBack = { navController.popBackStack() },
                           starter = backStackEntry.arguments?.getString("starter"),
-                          fresh = backStackEntry.arguments?.getBoolean("fresh") ?: false
+                          fresh = backStackEntry.arguments?.getBoolean("fresh") ?: false,
+                          subscriptionViewModel = subscriptionViewModel,
+                          onNavigateToSubscription = { navController.navigate("subscription") }
                       )
                   }
                   composable("health_correlations") { com.example.presentation.correlations.HealthCorrelationsScreen(viewModel = viewModel, onNavigateBack = { navController.popBackStack() }) }
@@ -567,7 +597,13 @@ class MainActivity : ComponentActivity() {
                       )
                   }
                   composable("customize_nav") { CustomizeNavScreen(viewModel = viewModel, onNavigateBack = { navController.popBackStack() }) }
-                  composable("offline_ai") { OfflineAiScreen(onNavigateBack = { navController.popBackStack() }) }
+                  composable("offline_ai") {
+                      OfflineAiScreen(
+                          onNavigateBack = { navController.popBackStack() },
+                          subscriptionViewModel = subscriptionViewModel,
+                          onNavigateToSubscription = { navController.navigate("subscription") }
+                      )
+                  }
                   composable(
                       route = "metric_detail/{metricKey}",
                       arguments = listOf(androidx.navigation.navArgument("metricKey") { type = androidx.navigation.NavType.StringType })
